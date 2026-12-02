@@ -15,8 +15,11 @@ public partial class BotState
     // Registers game events and the per-tick bot behavior listener
     public override void Load(bool hotReload)
     {
-        var steam=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"..","..","..","..","steam.inf"));
-        if(!OperatingSystem.IsWindows() || !System.IO.File.Exists(steam) || !System.IO.File.ReadLines(steam).Any(x=>x.Trim()=="ClientVersion=2000950")) { Logger.LogError("[Fairplay] Unsupported game build; BotState inactive");return; }
+        if (!Common.GameBinaryCompatibility.TryValidate(ModuleDirectory, out var reason))
+        {
+            Logger.LogError("[Fairplay] {Module} inactive: {Reason}", ModuleName, reason);
+            return;
+        }
         InitFairCrouchRecovery();
         RegisterEventHandler<EventRoundEnd>((_,_)=>{ResetFairCrouchRecovery();return HookResult.Continue;});
         RegisterListener<Listeners.OnMapStart>(_=>ResetFairCrouchRecovery());

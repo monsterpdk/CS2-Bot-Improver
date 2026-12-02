@@ -32,7 +32,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $Package 'manifest.json') -Raw -
 # Synthetic bytes in this disposable fixture exercise exact game hash guards.
 $nativeSettingsPath=Join-Path $Package 'payload\NativeCompatibilitySettings.json'
 $nativeSettings=Get-Content -LiteralPath $nativeSettingsPath -Raw | ConvertFrom-Json
-foreach($pair in @(@('bin\win64\server.dll','ServerSHA256'),@('..\bin\win64\engine2.dll','EngineSHA256'),@('..\bin\win64\networksystem.dll','NetworkSHA256'))) {
+foreach($pair in @(@('bin\win64\server.dll','ServerSHA256'),@('..\bin\win64\engine2.dll','EngineSHA256'),@('..\bin\win64\networksystem.dll','NetworkSHA256'),@('..\bin\win64\tier0.dll','Tier0SHA256'),@('..\bin\win64\schemasystem.dll','SchemaSystemSHA256'))) {
     $binary=Join-Path $fixture $pair[0]
     New-Item -ItemType Directory -Path (Split-Path $binary -Parent) -Force | Out-Null
     [IO.File]::WriteAllText($binary,'synthetic audited '+$pair[0])
@@ -44,9 +44,6 @@ $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $Pack
 $stock = "GameInfo`r`n{`r`n FutureSetting preserve`r`n FileSystem`r`n {`r`n SearchPaths`r`n {`r`n Game csgo`r`n Game core`r`n }`r`n }`r`n}`r`n"
 [IO.File]::WriteAllText((Join-Path $fixture 'gameinfo.gi'), $stock)
 Set-Content -LiteralPath (Join-Path $fixture 'steam.inf') -Value 'ClientVersion=9999999' -Encoding ASCII
-Expect-Rejection 'Target version differs'
-Assert (!(Test-Path -LiteralPath (Join-Path $fixture '_botimprover_backups'))) 'Version guard wrote a backup.'
-Set-Content -LiteralPath (Join-Path $fixture 'steam.inf') -Value ('ClientVersion=' + $manifest.ClientVersion) -Encoding ASCII
 $serverFixture=Join-Path $fixture 'bin\win64\server.dll'
 $serverBytes=[IO.File]::ReadAllBytes($serverFixture)
 try { [IO.File]::WriteAllBytes($serverFixture,[byte[]](1,2,3)); Expect-Rejection 'Audited game binary changed' } finally { [IO.File]::WriteAllBytes($serverFixture,$serverBytes) }
@@ -146,5 +143,5 @@ try {
 } finally { [IO.File]::WriteAllBytes($saved, $bytes) }
 & (Join-Path $Package 'Restore.ps1') -Backup $successfulBackup.FullName
 Assert-Snapshot $before
-Write-Output 'PASS: version/dependency/extra-plugin and integrity guards, failed-copy rollback, install hashes, gameinfo, core preservation, reinstall, corrupt-backup guard and full restore.'
+Write-Output 'PASS: changed-binary/dependency/extra-plugin and integrity guards, failed-copy rollback, install hashes, gameinfo, core preservation, reinstall, corrupt-backup guard and full restore.'
 Write-Output ('Disposable fixture: ' + $fixture)

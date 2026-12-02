@@ -1,10 +1,12 @@
 # CS2 Bot Improver - Windows Fairplay Edition
 
-**v1.4.10-fairplay.1 (stable), 2026-11-25.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
+**v1.4.10-fairplay.2 (stable), 2026-12-02.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
 
 The original pack provides the panel, runtime, native modules and cosmetics. This fork adds fair smoke/flash handling, actual grenade inventory and realistic throws, approximate hearing/spacing, humanized reactions and checked stuck recovery. Upstream game-mode behavior and improvements are retained.
 
 ## Latest update
+
+The five Fairplay modules and the installer accept new Steam build numbers when the audited game binaries are unchanged. The local update passed a game test on build 2000951.
 
 Official **CSS 381, BotHider and BotController** supersede all our local native DLL adapters, including the voice-message fix. They are used unmodified. BotAI now uses official 1.9.1's JSON/overlap/memory-protection implementation. Its corrected planted-site getter is enabled; the old crash-safety exclusion is removed. Seven deliberate notice/fire/knowledge fairness exclusions remain. Only one data-only weapon-removal signature narrowing is still needed.
 
@@ -13,11 +15,11 @@ The new original mode cfgs and source-pinned catalog are included: 773 new stick
 ## Install
 
 1. Install **original v1.4.10 Windows with bundled CSS 381** first. Existing v1.4.9 Fairplay users must upgrade that original base, including native/API/shared/implementation files. The accepted local v1.4.10 integration already has them.
-2. Extract **CS2-Bot-Improver-Fairplay-Update-v1.4.10-fairplay.1-2026-11-25.zip** outside the game.
+2. Extract **CS2-Bot-Improver-Fairplay-Update-v1.4.10-fairplay.2-2026-12-02.zip** outside the game.
 3. Close CS2/panel, run **Install.cmd** and select **game\csgo**.
 4. Start the installed **Start-CompatiblePanel.cmd**, choose Bot Mode. Default population is 8v8 including humans.
 
-Target: **Windows x64, ClientVersion 2000950 / 1.42.0.1, API 381** with exact dependencies. Native DLLs must match original v1.4.10; this release neither edits nor accepts the retired old adapters. A narrow gamedata text update accepts the original or exact corrected known data. Backups, settings/difficulty preservation, reinstall and restore are supported. See [installation](docs/INSTALLATION.md).
+Target: **Windows x64, audited 1.42.0.1 game binaries (builds 2000950 and 2000951), API 381** with exact dependencies. Native DLLs must match original v1.4.10; this release neither edits nor accepts the retired old adapters. A narrow gamedata text update accepts the original or exact corrected known data. Backups, settings/difficulty preservation, reinstall and restore are supported. See [installation](docs/INSTALLATION.md).
 
 ## Fairplay behavior
 
@@ -36,3 +38,5 @@ The private integration completed one full de_inferno match (about 15 rounds). P
 Cobblestone (`de_cbble`) ships with navigation, but this release does not add recorded grenade lineups for it. Grenade use also depends on stock, money, lineups and safety checks. Bot Mode uses -insecure; use Online mode for ordinary online play.
 
 See [changes](CHANGELOG.md), [building](docs/BUILDING.md), [profiles](docs/REACTION-PROFILES.md), [behavior](docs/FAIR-AWARENESS.md), [compatibility](docs/NATIVE-COMPATIBILITY.md) and [attribution](NOTICE.md). Native/game/runtime/shared DLLs, the original panel and VPK assets are obtained separately. This is not an official Valve/upstream release.
+
+The five guarded Fairplay modules and the installer check SHA-256 fingerprints of the audited Windows server, engine, networking, tier0 and schema binaries. A different Steam build number with identical audited binaries is accepted. Missing, unreadable or changed files stop the guarded modules before they register native hooks. This check covers those five modules and does not guarantee compatibility of the original pack's native components.

@@ -14,4 +14,7 @@
     <None Update="gamedata.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../../../common/GameBinaryCompatibility.cs" Link="GameBinaryCompatibility.cs" />
+  </ItemGroup>
 </Project>

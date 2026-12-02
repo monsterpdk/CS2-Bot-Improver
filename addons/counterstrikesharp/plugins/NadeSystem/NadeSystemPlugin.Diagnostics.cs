@@ -36,9 +36,10 @@ public partial class NadeSystemPlugin
     private bool ReadyGrenade(string type) => type switch { "flash"=>_inventoryFlashCreate.Handle!=IntPtr.Zero,"decoy"=>_inventoryDecoyCreate.Handle!=IntPtr.Zero,_=>NativeGrenadePolicy.Available(type,_smokeCreate.Handle!=IntPtr.Zero,_heCreate.Handle!=IntPtr.Zero,_molotovCreate.Handle!=IntPtr.Zero) };
     private bool ValidateGrenadeBuild()
     {
-        var path=Path.GetFullPath(Path.Combine(ModuleDirectory,"..","..","..","..","steam.inf"));
-        if(OperatingSystem.IsWindows() && File.Exists(path) && File.ReadLines(path).Any(line=>line.Trim()=="ClientVersion=2000950")) return true;
-        Logger.LogError("[NadeSystem] This local compatibility trial requires the audited Windows ClientVersion 2000950; inactive on this build.");
+        if (Common.GameBinaryCompatibility.TryValidate(ModuleDirectory, out var reason))
+            return true;
+
+        Logger.LogError("[NadeSystem] Inactive: {Reason}", reason);
         return false;
     }
     private void InitGrenadeDiagnostics()

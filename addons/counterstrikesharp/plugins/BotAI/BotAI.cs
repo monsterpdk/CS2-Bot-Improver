@@ -24,8 +24,11 @@ public class BotAI : BasePlugin
 
     public override void Load(bool hotReload)
     {
-        var steam=Path.GetFullPath(Path.Combine(ModuleDirectory,"..","..","..","..","steam.inf"));
-        if(!OperatingSystem.IsWindows() || !File.Exists(steam) || !File.ReadLines(steam).Any(x=>x.Trim()=="ClientVersion=2000950")) { Logger.LogError("[Fairplay] Unsupported build; native patches inactive");return; }
+        if (!Common.GameBinaryCompatibility.TryValidate(ModuleDirectory, out var reason))
+        {
+            Logger.LogError("[Fairplay] {Module} inactive: {Reason}", ModuleName, reason);
+            return;
+        }
         Logger.LogInformation("Bot AI Patches loading...");
         string platform = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux"
             : throw new PlatformNotSupportedException("BotAI requires Windows or Linux.");

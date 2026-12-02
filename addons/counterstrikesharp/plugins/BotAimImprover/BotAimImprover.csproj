@@ -16,4 +16,7 @@
 
 <ItemGroup><Compile Include="../../../../common/LivePlayers.cs" Link="LivePlayers.cs" /></ItemGroup>
 <ItemGroup><Compile Include="../../../../common/DiagnosticLog.cs" Link="DiagnosticLog.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../common/GameBinaryCompatibility.cs" Link="GameBinaryCompatibility.cs" />
+  </ItemGroup>
 </Project>

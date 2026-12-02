@@ -8,8 +8,7 @@ function Assert-TestedGame {
  param([string]$Csgo,[string]$SettingsPath)
  $s=Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
  if(@($s.Files | Where-Object {$_}).Count){throw 'This release has no native binary adapters; install original v1.4.10/CSS381.'}
- if((Get-Content -LiteralPath (Join-Path $Csgo 'steam.inf') -Raw) -notmatch ('(?m)^ClientVersion='+[regex]::Escape($s.ClientVersion)+'\s*$')){throw 'Audited ClientVersion changed.'}
- foreach($e in @(@('bin\win64\server.dll',$s.ServerSHA256),@('..\bin\win64\engine2.dll',$s.EngineSHA256),@('..\bin\win64\networksystem.dll',$s.NetworkSHA256))){
+ foreach($e in @(@('bin\win64\server.dll',$s.ServerSHA256),@('..\bin\win64\engine2.dll',$s.EngineSHA256),@('..\bin\win64\networksystem.dll',$s.NetworkSHA256),@('..\bin\win64\tier0.dll',$s.Tier0SHA256),@('..\bin\win64\schemasystem.dll',$s.SchemaSystemSHA256))){
   if((Get-FileHash -LiteralPath (Join-Path $Csgo $e[0])).Hash -ne $e[1]){throw ('Audited game binary changed: '+$e[0])}
  }
 }

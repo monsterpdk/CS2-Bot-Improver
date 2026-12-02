@@ -38,9 +38,11 @@ public sealed class Plugin:BasePlugin
     {
         AddCommand("bot_stuck_status","Show the persistent read-only stuck observer status",(_,info)=>
             info.ReplyToCommand($"[StuckObserver] version={ModuleVersion} active={_active} live={_live} failed={_failed} maps={_mapInstance} samples={_samples} candidates={_candidates} rows={_rows} snapshotErrors={_snapshotErrors} log={_log?.Path}"));
-        var steam=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"..","..","..","..","steam.inf"));
-        if(!OperatingSystem.IsWindows() || !File.Exists(steam) || !File.ReadLines(steam).Any(s=>s.Trim()=="ClientVersion=2000950"))
-        {Logger.LogError("[StuckObserver] Inactive on unaudited build/platform");return;}
+        if (!Common.GameBinaryCompatibility.TryValidate(ModuleDirectory, out var reason))
+        {
+            Logger.LogError("[Fairplay] {Module} inactive: {Reason}", ModuleName, reason);
+            return;
+        }
         _log=new(ModuleDirectory,"stuck");_active=_log.Enabled;
         AddCommand("bot_stuck_diagnostics","Detailed observation: on/off (default off)",(_,info)=>
         {

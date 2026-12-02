@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.10-fairplay.2 - 2026-12-02
+
+Five Fairplay modules and the installer now check audited Windows game binaries by SHA-256. A new Steam build number with identical binaries no longer disables the modules. Missing or changed required files are reported before the five modules install native hooks.
+
 ## v1.4.10-fairplay.1 - 2026-11-25 (stable)
 
 - Rebase onto original v1.4.10/CSS381; retire all local native interface/voice adapters and use new official native/API/shared/implementation files together.

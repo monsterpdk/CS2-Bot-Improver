@@ -9,8 +9,7 @@ Assert (@($settings.Files).Count -eq 0) 'Retired native adapters remain.'
 $dir=Join-Path $PSScriptRoot ('test-output/gamedata-'+[DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
 $csgo=Join-Path $dir 'game/csgo';New-Item -ItemType Directory -Path $csgo -Force | Out-Null
 $encoding=[Text.UTF8Encoding]::new($false)
-Set-Content -LiteralPath (Join-Path $csgo 'steam.inf') -Value ('ClientVersion='+$settings.ClientVersion) -Encoding ASCII
-foreach($pair in @(@('bin/win64/server.dll','ServerSHA256'),@('../bin/win64/engine2.dll','EngineSHA256'),@('../bin/win64/networksystem.dll','NetworkSHA256'))){
+foreach($pair in @(@('bin/win64/server.dll','ServerSHA256'),@('../bin/win64/engine2.dll','EngineSHA256'),@('../bin/win64/networksystem.dll','NetworkSHA256'),@('../bin/win64/tier0.dll','Tier0SHA256'),@('../bin/win64/schemasystem.dll','SchemaSystemSHA256'))){
  $path=Join-Path $csgo $pair[0];New-Item -ItemType Directory -Path (Split-Path $path -Parent) -Force | Out-Null
  [IO.File]::WriteAllText($path,'synthetic '+$pair[0]);$settings.($pair[1])=(Get-FileHash -LiteralPath $path).Hash
 }
@@ -42,6 +41,7 @@ foreach($f in $settings.DataFiles){
  $before[$f.Path]=[IO.File]::ReadAllBytes($target);Assert ((Get-FileHash -LiteralPath $target).Hash -eq $f.InputSHA256) 'Wrong original data fixture.'
 }
 Save
+Set-Content -LiteralPath (Join-Path $csgo 'steam.inf') -Value 'ClientVersion=9999999' -Encoding ASCII
 $updates=Get-NativeCompatibilityUpdates -Csgo $csgo -SettingsPath $config
 Assert ($updates.Count -eq $settings.DataFiles.Count) 'Wrong data-update count.'
 foreach($f in $settings.DataFiles){
@@ -50,8 +50,6 @@ foreach($f in $settings.DataFiles){
  Assert ($result -eq $f.OutputSHA256) 'Narrowed output differs.'
  $text=$encoding.GetString($updates[$f.Path]);Assert ($text.Replace($f.AfterSignature,$f.BeforeSignature) -ceq $encoding.GetString($before[$f.Path])) 'Unrelated gamedata text changed.'
 }
-Set-Content -LiteralPath (Join-Path $csgo 'steam.inf') -Value 'ClientVersion=0' -Encoding ASCII;Reject 'ClientVersion'
-Set-Content -LiteralPath (Join-Path $csgo 'steam.inf') -Value ('ClientVersion='+$settings.ClientVersion) -Encoding ASCII
 $saved=$settings.NetworkSHA256;$settings.NetworkSHA256='invalid';Save;Reject 'Audited game binary changed';$settings.NetworkSHA256=$saved;Save
 $settings.Files=@([PSCustomObject]@{Path='old-native.dll'});Save;Reject 'no native binary adapters';$settings.Files=@();Save
 $f=$settings.DataFiles[0];$path=Join-Path $csgo $f.Path
@@ -71,4 +69,4 @@ if($CompatibleBaseline){
  $current=Get-NativeCompatibilityUpdates -Csgo $csgo -SettingsPath $config
  foreach($f in $settings.DataFiles){Assert ([Convert]::ToBase64String($current[$f.Path]) -ceq [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $csgo $f.Path)))) 'Accepted local data changed.'}
 }
-Write-Output 'PASS data-only preparation; exact field/text preservation; version/network/input/metadata/output guards; no native adapters; idempotency and accepted local state.'
+Write-Output 'PASS data-only preparation; exact field/text preservation; game-binary/input/metadata/output guards; no native adapters; idempotency and accepted local state.'
