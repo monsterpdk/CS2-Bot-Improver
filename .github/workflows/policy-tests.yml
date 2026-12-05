@@ -19,3 +19,7 @@ jobs:
       - name: Self-contained gamedata compatibility test
         shell: pwsh
         run: ./packaging/Test-NativeCompatibility.ps1
+
+      - name: Fairplay updater tests
+        shell: pwsh
+        run: ./packaging/Test-FairplayUpdate.ps1

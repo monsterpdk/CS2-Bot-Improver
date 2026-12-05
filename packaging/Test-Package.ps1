@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Package, [string]$Baseline, [switch]$NoPanelSettings)
+﻿param([Parameter(Mandatory)][string]$Package, [string]$Baseline, [switch]$NoPanelSettings)
 $ErrorActionPreference = 'Stop'
 $testRoot = Join-Path $PSScriptRoot ('test-output\' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
 $originalPackage=$Package
@@ -126,6 +126,8 @@ if($manifest.ApplyBotStateCompatibility) {
     $botStateSettings=Get-Content -LiteralPath (Join-Path $Package 'payload\BotStateCompatibilitySettings.json') -Raw | ConvertFrom-Json
     Assert ((Get-FileHash -LiteralPath (Join-Path $fixture $botStateSettings.Path)).Hash -eq $botStateSettings.SHA256) 'BotState adapter output mismatch.'
 }
+$installedVersion = Get-Content -LiteralPath (Join-Path $fixture 'fairplay-installed.json') -Raw | ConvertFrom-Json
+Assert ($installedVersion.Version -eq $manifest.Version) 'Installed Fairplay version marker differs.'
 $installed = Snapshot
 & (Join-Path $Package 'Install.ps1') -Csgo $fixture
 $reinstallBackup = Get-ChildItem -LiteralPath (Join-Path $fixture '_botimprover_backups') -Directory | Sort-Object Name | Select-Object -Last 1

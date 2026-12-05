@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.10-fairplay.3 - 2026-12-05
+
+- Show the installed version and available stable updates in a companion Fairplay window.
+- Download and verify the Update ZIP before installing, and include the installed-version marker in backups and restores.
+- Reuse the gameplay binaries from v1.4.10-fairplay.2.
+
 ## v1.4.10-fairplay.2 - 2026-12-02
 
 Five Fairplay modules and the installer now check audited Windows game binaries by SHA-256. A new Steam build number with identical binaries no longer disables the modules. Missing or changed required files are reported before the five modules install native hooks.

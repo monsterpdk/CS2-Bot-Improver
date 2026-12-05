@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Csgo,
     [string]$PanelExe
 )
@@ -14,6 +14,11 @@ try {
     $panelPath = (Resolve-Path -LiteralPath $PanelExe).Path
     & (Join-Path $PSScriptRoot 'Sync-PanelGameInfo.ps1') -Csgo $Csgo
     Start-Process -FilePath $panelPath -WorkingDirectory $Csgo -WindowStyle Normal
+    $gamePath = (Resolve-Path -LiteralPath $Csgo).Path.TrimEnd('\')
+    $updateWindow = Join-Path $PSScriptRoot 'Show-FairplayUpdate.ps1'
+    if (Test-Path -LiteralPath $updateWindow -PathType Leaf) {
+        & $updateWindow -Csgo $gamePath
+    }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
     Read-Host 'Press Enter to close'

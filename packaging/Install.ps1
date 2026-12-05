@@ -1,4 +1,4 @@
-param([string]$Csgo, [switch]$VerifyOnly)
+﻿param([string]$Csgo, [switch]$VerifyOnly)
 $ErrorActionPreference = 'Stop'
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $payload = Join-Path $PSScriptRoot 'payload'
@@ -66,7 +66,10 @@ if ($manifest.MergePopulationSettings) {
     if ([regex]::Matches($text,$pattern).Count -ne 1) { throw 'Expected exactly one panel bot_quota setting.' }
     $merged[$path] = [regex]::Replace($text,$pattern,'"bot_quota" "16"')
 }
-$backup = Join-Path $Csgo ('_botimprover_backups\v1.4.10-fairplay.2-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
+# Include version tracking in the same backup and rollback as the plugin files.
+if ($manifest.Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+-fairplay\.[0-9]+$') { throw 'Invalid Fairplay version.' }
+$merged['fairplay-installed.json'] = [PSCustomObject]@{Version=$manifest.Version} | ConvertTo-Json
+$backup = Join-Path $Csgo ('_botimprover_backups\v' + $manifest.Version + '-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
 $paths = @($manifest.Files.Path) + @($merged.Keys) + @($binaryMerged.Keys) + @('gameinfo.gi','backup\Online\gameinfo.gi','backup\WithBots\gameinfo.gi')
 if (@($paths | Select-Object -Unique).Count -ne $paths.Count) { throw 'Duplicate installer destination.' }
 $records = @()
@@ -115,11 +118,12 @@ try {
         try{$expected=([BitConverter]::ToString($algorithm.ComputeHash($binaryMerged[$path]))).Replace('-','')}finally{$algorithm.Dispose()}
         if((Get-FileHash -LiteralPath (Join-Path $Csgo $path)).Hash -ne $expected){throw ('Generated binary mismatch: '+$path)}
     }
-    foreach ($path in $merged.Keys) { [IO.File]::WriteAllText((Join-Path $Csgo $path), $merged[$path], [Text.UTF8Encoding]::new($false)) }
+    foreach ($path in $merged.Keys | Where-Object { $_ -ne 'fairplay-installed.json' }) { [IO.File]::WriteAllText((Join-Path $Csgo $path), $merged[$path], [Text.UTF8Encoding]::new($false)) }
     foreach ($mode in @('Online','WithBots')) { New-Item -ItemType Directory -Path (Join-Path $Csgo ('backup\' + $mode)) -Force | Out-Null }
     [IO.File]::WriteAllText((Join-Path $Csgo 'backup\Online\gameinfo.gi'), $templates.Online, $encoding)
     [IO.File]::WriteAllText((Join-Path $Csgo 'backup\WithBots\gameinfo.gi'), $templates.Bots, $encoding)
     [IO.File]::WriteAllText($gameinfoPath, $templates.Bots, $encoding)
+    [IO.File]::WriteAllText((Join-Path $Csgo 'fairplay-installed.json'), $merged['fairplay-installed.json'], [Text.UTF8Encoding]::new($false))
 } catch {
     foreach ($record in $records) {
         $target = Join-Path $Csgo $record.Path

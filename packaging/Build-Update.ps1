@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Csgo, [Parameter(Mandatory)][string]$Output, [switch]$UseBuiltPlugins)
+﻿param([Parameter(Mandatory)][string]$Csgo, [Parameter(Mandatory)][string]$Output, [switch]$UseBuiltPlugins)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $Output = [IO.Path]::GetFullPath($Output)
@@ -31,7 +31,7 @@ foreach ($name in @('BotAI','BotAimImprover','NadeSystem','BotVisionCompatibilit
     }
 }
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root 'cfg') -File) { Copy-Payload $file.FullName ('cfg\' + $file.Name) }
-foreach ($name in @('Start-CompatiblePanel.cmd','Start-CompatiblePanel.ps1','Sync-PanelGameInfo.ps1','GameInfoCompatibility.psm1','CompatibilitySettings.json','ProfileCompatibility.psm1','ReactionSettings.json','DefaultServerConfig.vdf','NativeCompatibility.psm1','NativeCompatibilitySettings.json')) { Copy-Payload (Join-Path $root ('compatibility\' + $name)) $name }
+foreach ($name in @('Start-CompatiblePanel.cmd','Start-CompatiblePanel.ps1','Sync-PanelGameInfo.ps1','GameInfoCompatibility.psm1','CompatibilitySettings.json','ProfileCompatibility.psm1','ReactionSettings.json','DefaultServerConfig.vdf','NativeCompatibility.psm1','NativeCompatibilitySettings.json','FairplayUpdate.psm1','Show-FairplayUpdate.ps1')) { Copy-Payload (Join-Path $root ('compatibility\' + $name)) $name }
 foreach ($name in @('Install.ps1','Install.cmd','Restore.ps1')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $Output $name) }
 foreach ($name in @('README.md','CHANGELOG.md','NOTICE.md','LICENSE')) { Copy-Item -LiteralPath (Join-Path $root $name) -Destination (Join-Path $Output $name) }
 Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination $Output -Recurse
@@ -45,7 +45,7 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
 }
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object { [PSCustomObject]@{ Path=$_.FullName.Substring($payload.Length + 1); SHA256=(Get-FileHash -LiteralPath $_.FullName).Hash } })
 [PSCustomObject]@{
-    Version='1.4.10-fairplay.2'; Prerelease=$false; ReleaseDate='2026-12-02'; ClientVersion='2000951'; PatchVersion='1.42.0.1'; Platform='Windows x64'; UpstreamBaseline='v1.4.10'; CounterStrikeSharp='1.0.381'
+    Version='1.4.10-fairplay.3'; Prerelease=$false; ReleaseDate='2026-12-05'; ClientVersion='2000951'; PatchVersion='1.42.0.1'; Platform='Windows x64'; UpstreamBaseline='v1.4.10'; CounterStrikeSharp='1.0.381'
     Plugins=@('BotAI','BotAimImprover','BotBuy','BotControllerImpl','BotHiderImpl','BotRandomizer','BotState','BotStuckDiagnostics','BotVisionCompatibility','NadeSystem','RoundDamageRecap')
     Files=$files; Dependencies=$dependencies; ParkPaths=@('addons\metamod\RayTrace.vdf','addons\BotHider\map_whitelist.json'); ApplyNativeCompatibility=$true; ApplyBotStateCompatibility=$false; MergeCoreSettings=$true; GenerateReactionProfiles=$true; MergePopulationSettings=$true
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Output 'manifest.json') -Encoding UTF8
