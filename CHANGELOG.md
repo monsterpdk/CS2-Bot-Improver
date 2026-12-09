@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.10-fairplay.4 - 2026-12-09
+
+- Update the installer and five guarded modules for the audited Windows binaries in CS2 build 2000952.
+- Give idle guards a short look request toward a clear direction when they keep facing a nearby wall after their previous look target expires.
+- Let the opt-in stuck observer record recent stationary gaze and wall probes when a bot dies. Detailed diagnostics default to off.
+
 ## v1.4.10-fairplay.3 - 2026-12-05
 
 - Show the installed version and available stable updates in a companion Fairplay window.

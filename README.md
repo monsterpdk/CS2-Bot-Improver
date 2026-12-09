@@ -1,10 +1,14 @@
 # CS2 Bot Improver - Windows Fairplay Edition
 
-**v1.4.10-fairplay.3 (stable), 2026-12-05.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
+**v1.4.10-fairplay.4, 2026-12-09.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
 
 The original pack provides the panel, runtime, native modules and cosmetics. This fork adds fair smoke/flash handling, actual grenade inventory and realistic throws, approximate hearing/spacing, humanized reactions and checked stuck recovery. Upstream game-mode behavior and improvements are retained.
 
 ## Latest update
+
+Updates the audited Windows server and engine fingerprints for CS2 build 2000952. The five guarded modules were rebuilt after static checks of the active native signatures and patch locations.
+
+Stationary guards that keep looking into a nearby wall can receive a short look request toward a clear direction. The correction yields to combat, sound cues, smoke and planted-bomb play. A Vertigo test confirmed that the correction issued requests. Some wall-facing behavior can still occur.
 
 `Start-CompatiblePanel.cmd` opens a companion Fairplay window that shows the installed version and checks for stable releases. When an update is available, close CS2 and the original panel, leave the Fairplay window open, and click **Update to…**. The updater downloads and verifies the release ZIP, then runs the installer with backup and restore support.
 
@@ -17,11 +21,11 @@ The new original mode cfgs and source-pinned catalog are included: 773 new stick
 ## Install
 
 1. Install **original v1.4.10 Windows with bundled CSS 381** first. Existing v1.4.9 Fairplay users must upgrade that original base, including native/API/shared/implementation files. The accepted local v1.4.10 integration already has them.
-2. Extract **CS2-Bot-Improver-Fairplay-Update-v1.4.10-fairplay.3-2026-12-05.zip** outside the game. Installations without the Fairplay updater need this manual step once.
+2. Extract **CS2-Bot-Improver-Fairplay-Update-v1.4.10-fairplay.4-2026-12-09.zip** outside the game. Installations without the Fairplay updater need this manual step once.
 3. Close CS2/panel, run **Install.cmd** and select **game\csgo**.
 4. Start the installed **Start-CompatiblePanel.cmd**, choose Bot Mode. Default population is 8v8 including humans.
 
-Target: **Windows x64, audited 1.42.0.1 game binaries (builds 2000950 and 2000951), API 381** with exact dependencies. Native DLLs must match original v1.4.10; this release neither edits nor accepts the retired old adapters. A narrow gamedata text update accepts the original or exact corrected known data. Backups, settings/difficulty preservation, reinstall and restore are supported. See [installation](docs/INSTALLATION.md).
+Target: **Windows x64, audited 1.42.0.1 game binaries (build 2000952), API 381** with exact dependencies. Native DLLs must match original v1.4.10; this release neither edits nor accepts the retired old adapters. A narrow gamedata text update accepts the original or exact corrected known data. Backups, settings/difficulty preservation, reinstall and restore are supported. See [installation](docs/INSTALLATION.md).
 
 ## Fairplay behavior
 

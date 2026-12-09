@@ -25,6 +25,7 @@ public partial class BotAimImprover
         public AimLocation? Steer;
         public float SteerUntil;
         public float NextMove;
+        public readonly GuardLookTracker GuardLook = new();
     }
     private readonly Dictionary<int,Awareness> _awareness = new();
     private readonly Dictionary<int,(AimLocation Center,float Until)> _smokeClouds = new();
@@ -63,6 +64,16 @@ public partial class BotAimImprover
         RegisterListener<Listeners.OnMapEnd>(ResetAwareness);
         RegisterListener<Listeners.OnTick>(SteerAwareness);
         AddTimer(0.2f,UpdateAwareness,CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
+        AddCommand("bot_guard_look", "Stationary wall-facing correction: 0/1/status", (_,info) =>
+        {
+            var arg = info.ArgCount > 1 ? info.GetArg(1) : "status";
+            if (arg is "0" or "1")
+            {
+                _guardLookEnabled = arg == "1";
+                foreach (var state in _awareness.Values) state.GuardLook.Reset();
+            }
+            info.ReplyToCommand($"[GuardLook] enabled={_guardLookEnabled} failed={_guardLookFailed} requests={_guardLookRequests}");
+        });
         AddCommand("bot_fair_awareness","Sound, smoke movement and teammate-spacing trial: 0/1/status",(_,info) =>
         {
             var arg=info.ArgCount>1 ? info.GetArg(1) : "status";
@@ -194,7 +205,7 @@ public partial class BotAimImprover
             ResolveAwarenessApi(); _freeForAll=ConVar.Find("mp_teammates_are_enemies")?.GetPrimitiveValue<bool>()==true;
             _awarenessPlayers=Fairplay.Runtime.LivePlayers.Get().Where(Alive).ToList();
             var now=Server.CurrentTime; _reservations.RemoveAll(r=>r.Until<now); _audioTraceBudget=32;
-            var plans=0; var bombChecks=0;
+            var plans=0; var bombChecks=0; var guardTraceBudget=24;
             foreach(var key in _awareness.Keys.Where(k=>!_awarenessPlayers.Any(p=>p.Slot==k)).ToList()) _awareness.Remove(key);
             var bomb=rules.BombPlanted ? Utilities.FindAllEntitiesByDesignerName<CPlantedC4>("planted_c4").FirstOrDefault(b=>b.IsValid && b.BombTicking) : null;
             foreach(var p in _awarenessPlayers.OrderBy(p=>p.Slot))
@@ -203,7 +214,7 @@ public partial class BotAimImprover
                 var a=GetAwareness(p,pawn,now); var bot=pawn.Bot!; var pos=Loc(pawn.AbsOrigin!);
                 // Do not learn visual bomb/enemy information or steer/look for a blinded bot.
                 // Sound snapshots can still arrive independently through event handlers.
-                if(IsFlashBlind(p)) { a.Steer=null; continue; }
+                if(IsFlashBlind(p)) { a.Steer=null; a.GuardLook.Reset(); continue; }
                 if(AwarenessPolicy.Distance(pos,a.Position)>12) { a.LastProgress=now; a.Position=pos; }
                 if(pawn.AbsVelocity.Length2D()>40)
                 {
@@ -215,7 +226,7 @@ public partial class BotAimImprover
                 var concealed=InsideSmoke(new(pos.X,pos.Y,pos.Z+pawn.ViewOffset.Z*0.6f));
                 var visible=bot.IsEnemyVisible && !(concealed && _smokeSamples.TryGetValue(bot.Handle,out var sample) && sample.Blocked);
                 var busy=Busy(p,pawn);
-                if(!AwarenessPolicy.CanAssist(_roundLive,busy,p.HasBeenControlledByPlayerThisRound,(pawn.Flags&1)!=0,visible)) { a.Steer=null; continue; }
+                if(!AwarenessPolicy.CanAssist(_roundLive,busy,p.HasBeenControlledByPlayerThisRound,(pawn.Flags&1)!=0,visible)) { a.Steer=null; a.GuardLook.Reset(); continue; }
                 if(a.Heard is {} heard && heard.Ready(now) && now-a.LastReacted>0.65f)
                 {
                     var eye=new AimLocation(pos.X,pos.Y,pos.Z+pawn.ViewOffset.Z); var aim=AwarenessPolicy.Bearing(eye,heard.Position);
@@ -224,6 +235,7 @@ public partial class BotAimImprover
                     SetPoint(bot.NoisePosition,heard.Position); bot.NoiseTimestamp=now; bot.NoiseTravelDistance=AwarenessPolicy.Distance(pos,heard.Position);
                     a.LastReacted=now; _reactCount++;
                 }
+                UpdateGuardLook(pawn, bot, a, pos, now, concealed || rules.BombPlanted, ref guardTraceBudget);
                 if(plans>=3 || now<a.NextMove || a.SteerUntil>now || now-a.LastProgress<0.85f || pawn.AbsVelocity.Length2D()>24) continue;
                 AimLocation? wanted=null; string reason="";
                 if(!_freeForAll)

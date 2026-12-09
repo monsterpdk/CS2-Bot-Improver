@@ -9,10 +9,10 @@ using System.Reflection;
 using System.Text.Json;
 namespace BotStuckDiagnostics;
 
-public sealed class Plugin:BasePlugin
+public sealed partial class Plugin:BasePlugin
 {
     public override string ModuleName=>"Bot Stuck Diagnostics";
-    public override string ModuleVersion=>"0.1.0-fairplay1410.1";
+    public override string ModuleVersion=>"0.1.0-fairplay1410.2";
     public override string ModuleAuthor=>"Fairplay maintenance";
     public override string ModuleDescription=>"Read-only, bounded cross-map stationary bot observation";
     private sealed class Entry
@@ -48,19 +48,19 @@ public sealed class Plugin:BasePlugin
         {
             var value=info.ArgCount>1?info.GetArg(1):"";
             if(value is not ("on" or "off")){info.ReplyToCommand("Usage: bot_stuck_diagnostics on|off");return;}
-            _entries.Clear();_log.SetEnabled(value=="on");_active=_log.Enabled;
+            _entries.Clear();_gazeBySlot.Clear();_log.SetEnabled(value=="on");_active=_log.Enabled;
             info.ReplyToCommand($"[StuckObserver] active={_active} maxBytes={2*DiagnosticLog.FileLimit}");
         });
         Write("session_start",null,new {version=ModuleVersion,readOnly=true,thresholdSeconds=IdleTracker.Threshold,radius=IdleTracker.Radius,verticalRadius=IdleTracker.VerticalRadius,repeatSeconds=IdleTracker.RepeatInterval,maxLogBytes=2*DiagnosticLog.FileLimit});
         RegisterListener<Listeners.OnMapStart>(map=>
         {
-            EndEntries("map_change",null);_live=false;_map=map;_mapInstance++;_round=0;_fired.Clear();
+            EndEntries("map_change",null);_gazeBySlot.Clear();_live=false;_map=map;_mapInstance++;_round=0;_fired.Clear();
             Write("map_start",null,new {map});
         });
-        RegisterListener<Listeners.OnMapEnd>(()=>{_live=false;EndEntries("map_end",null);Write("map_end",null,null);});
+        RegisterListener<Listeners.OnMapEnd>(()=>{_live=false;_gazeBySlot.Clear();EndEntries("map_end",null);Write("map_end",null,null);});
         RegisterEventHandler<EventRoundStart>((_,_)=>
         {
-            _live=false;EndEntries("round_start",Server.CurrentTime);
+            _live=false;_gazeBySlot.Clear();EndEntries("round_start",Server.CurrentTime);
             if(_mapInstance==0){_map=Server.MapName;_mapInstance=1;Write("map_inferred_after_reload",Server.CurrentTime,null);}
             _round++;_fired.Clear();Write("round_start",Server.CurrentTime,null);return HookResult.Continue;
         });
@@ -68,11 +68,33 @@ public sealed class Plugin:BasePlugin
         {_live=true;_nextHeartbeat=Server.CurrentTime;Write("round_live",Server.CurrentTime,null);return HookResult.Continue;});
         RegisterEventHandler<EventRoundEnd>((_,_)=>
         {_live=false;EndEntries("round_end",Server.CurrentTime);Write("round_end",Server.CurrentTime,null);return HookResult.Continue;});
-        RegisterEventHandler<EventPlayerDeath>((ev,_)=>{if(ev.Userid is {} p)EndSlot(p.Slot,"death",Server.CurrentTime);return HookResult.Continue;});
-        RegisterEventHandler<EventPlayerDisconnect>((ev,_)=>{if(ev.Userid is {} p)EndSlot(p.Slot,"disconnect",Server.CurrentTime);return HookResult.Continue;});
+        RegisterEventHandler<EventPlayerDeath>((ev,_) =>
+        {
+            if (ev.Userid is {} player)
+            {
+                var now = Server.CurrentTime;
+                if (_gazeBySlot.Remove(player.Slot, out var history) && player.IsBot && !player.HasBeenControlledByPlayerThisRound)
+                {
+                    var samples = history.Recent(now);
+                    if (samples.Length > 0) Write("stationary_gaze_before_death", now, new { slot = player.Slot, name = player.PlayerName, samples });
+                }
+                EndSlot(player.Slot, "death", now);
+            }
+            return HookResult.Continue;
+        });
+        RegisterEventHandler<EventPlayerDisconnect>((ev,_) =>
+        {
+            if (ev.Userid is {} player)
+            {
+                _gazeBySlot.Remove(player.Slot);
+                EndSlot(player.Slot, "disconnect", Server.CurrentTime);
+            }
+            return HookResult.Continue;
+        });
         RegisterEventHandler<EventWeaponFire>((ev,_)=>{if(_live && ev.Userid is {IsBot:true} p)_fired[p.Slot]=Server.CurrentTime;return HookResult.Continue;});
         // No STOP_ON_MAPCHANGE: observation continues through every map transition.
         AddTimer(1,Sample,CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
+        AddTimer(0.5f, SampleStationaryGaze, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
         AddCommand("bot_stuck_mark","Record current bot snapshots; optional bot name or slot",(_,info)=>
         {
             if(!_live || !_active || _failed){info.ReplyToCommand("[StuckObserver] Waiting for a live round");return;}
@@ -88,7 +110,7 @@ public sealed class Plugin:BasePlugin
         Logger.LogInformation("[StuckObserver] Observation only; continuous cross-map log: {Path}",_log.Path);
         // Deliberately no entity lookup or live-round activation at load/hot reload.
     }
-    public override void Unload(bool hotReload){_live=false;EndEntries("unload",null);Write("session_end",null,new {samples=_samples,candidates=_candidates});_active=false;}
+    public override void Unload(bool hotReload){_live=false;_gazeBySlot.Clear();EndEntries("unload",null);Write("session_end",null,new {samples=_samples,candidates=_candidates});_active=false;}
     private static bool Eligible(CCSPlayerController p)=>p.IsValid && p.IsBot && p.PawnIsAlive && !p.HasBeenControlledByPlayerThisRound && p.TeamNum is 2 or 3 && p.PlayerPawn.Value is {IsValid:true,AbsOrigin:not null};
     private static Point Pos(Vector v)=>new(v.X,v.Y,v.Z);
     private void Sample()

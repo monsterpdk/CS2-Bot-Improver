@@ -41,4 +41,24 @@ Check("human-controlled pawn rejected",!AwarenessPolicy.CanAssist(true,false,tru
 Check("airborne or ladder assistance rejected",!AwarenessPolicy.CanAssist(true,false,false,false,false));
 Check("visible combat keeps priority",!AwarenessPolicy.CanAssist(true,false,false,true,true));
 Check("idle grounded bot eligible",AwarenessPolicy.CanAssist(true,false,false,true,false));
+var guard = new GuardLookTracker();
+Check("a brief glance at a wall is ignored", !guard.ObserveWall(10, -1) && !guard.ObserveWall(10.5f, 1));
+Check("repeated stationary wall facing triggers after the hold interval",
+    !guard.ObserveWall(11, 0) && guard.ObserveWall(11.25f, 0));
+Check("changing direction or interrupting the observation restarts the hold",
+    !guard.ObserveWall(11.5f, 30) && !guard.ObserveWall(13, 30));
+guard.Reset();
+Check("combat or movement reset discards the old wall observations", !guard.ObserveWall(13.5f, 30));
+Check("only nearby vertical obstructions qualify",
+    GuardLookPolicy.CloseVerticalWall(18f / 72f, 0, false) &&
+    !GuardLookPolicy.CloseVerticalWall(0.7f, 0, false) &&
+    !GuardLookPolicy.CloseVerticalWall(0.25f, 1, false) &&
+    !GuardLookPolicy.CloseVerticalWall(0.25f, 0, true));
+var vertigoEye = new AimLocation(-2153, 438, 11822);
+var directions = GuardLookPolicy.Directions(vertigoEye, new(-2231, 449, 11780), -0.265f).ToArray();
+Check("Vertigo sample prefers a bearing toward the earlier watch point",
+    GuardLookPolicy.AngularDistance(directions[0], 172f) < 1f);
+Check("alternatives never point back toward the wall",
+    directions.All(direction => GuardLookPolicy.AngularDistance(direction, -0.265f) >= 60f));
+Check("short trace uses the actual pitch", GuardLookPolicy.Along(new(0, 0, 64), 0, -30, 72).Z > 99f);
 Console.WriteLine($"PASS {checks} awareness checks");

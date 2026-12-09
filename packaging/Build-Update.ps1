@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory)][string]$Csgo, [Parameter(Mandatory)][string]$Output, [switch]$UseBuiltPlugins)
+param([Parameter(Mandatory)][string]$Csgo, [Parameter(Mandatory)][string]$Output, [switch]$UseBuiltPlugins)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $Output = [IO.Path]::GetFullPath($Output)
@@ -25,7 +25,7 @@ foreach ($name in @('BotAI','BotAimImprover','NadeSystem','BotVisionCompatibilit
     }
     $source = Join-Path $root ('addons\counterstrikesharp\plugins\' + $name)
     foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File -Filter '*.json') {
-        if ($file.FullName -match '[\\/](bin|obj|libs|tools|dist|node_modules)[\\/]') { continue }
+        if ($file.FullName -match '[\\/](bin|obj|libs|tools|dist|node_modules|logs)[\\/]') { continue }
         $relative = $file.FullName.Substring($root.Length + 1)
         Copy-Payload $file.FullName $relative
     }
@@ -38,14 +38,14 @@ Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination $Output -Recurse
 $source = Join-Path $Output 'source'
 foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
     $relative = $file.FullName.Substring($root.Length + 1)
-    if ($relative -match '(^|[\\/])(\.git|bin|obj|libs|build|dist|test-output)[\\/]|\.(dll|pdb|zip|exe)$') { continue }
+    if ($relative -match '(^|[\\/])(\.git|bin|obj|libs|build|dist|test-output|logs)[\\/]|\.(dll|pdb|zip|exe|log|jsonl|dmp|mdmp)$') { continue }
     $target = Join-Path $source $relative
     New-Item -ItemType Directory -Path (Split-Path $target -Parent) -Force | Out-Null
     Copy-Item -LiteralPath $file.FullName -Destination $target
 }
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object { [PSCustomObject]@{ Path=$_.FullName.Substring($payload.Length + 1); SHA256=(Get-FileHash -LiteralPath $_.FullName).Hash } })
 [PSCustomObject]@{
-    Version='1.4.10-fairplay.3'; Prerelease=$false; ReleaseDate='2026-12-05'; ClientVersion='2000951'; PatchVersion='1.42.0.1'; Platform='Windows x64'; UpstreamBaseline='v1.4.10'; CounterStrikeSharp='1.0.381'
+    Version='1.4.10-fairplay.4'; Prerelease=$false; ReleaseDate='2026-12-09'; ClientVersion='2000952'; PatchVersion='1.42.0.1'; Platform='Windows x64'; UpstreamBaseline='v1.4.10'; CounterStrikeSharp='1.0.381'
     Plugins=@('BotAI','BotAimImprover','BotBuy','BotControllerImpl','BotHiderImpl','BotRandomizer','BotState','BotStuckDiagnostics','BotVisionCompatibility','NadeSystem','RoundDamageRecap')
     Files=$files; Dependencies=$dependencies; ParkPaths=@('addons\metamod\RayTrace.vdf','addons\BotHider\map_whitelist.json'); ApplyNativeCompatibility=$true; ApplyBotStateCompatibility=$false; MergeCoreSettings=$true; GenerateReactionProfiles=$true; MergePopulationSettings=$true
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Output 'manifest.json') -Encoding UTF8

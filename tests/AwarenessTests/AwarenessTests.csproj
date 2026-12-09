@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../../addons/counterstrikesharp/plugins/BotAimImprover/SmokeAimPolicy.cs" Link="SmokeAimPolicy.cs" />
     <Compile Include="../../addons/counterstrikesharp/plugins/BotAimImprover/AwarenessPolicy.cs" Link="AwarenessPolicy.cs" />
+    <Compile Include="../../addons/counterstrikesharp/plugins/BotAimImprover/GuardLookPolicy.cs" Link="GuardLookPolicy.cs" />
   </ItemGroup>
 </Project>

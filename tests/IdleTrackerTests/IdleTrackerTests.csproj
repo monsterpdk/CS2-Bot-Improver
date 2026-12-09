@@ -1,1 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><Compile Include="../../addons/counterstrikesharp/plugins/BotStuckDiagnostics/IdleTracker.cs" Link="IdleTracker.cs" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>
+  <Compile Include="../../addons/counterstrikesharp/plugins/BotStuckDiagnostics/IdleTracker.cs" Link="IdleTracker.cs" />
+  <Compile Include="../../addons/counterstrikesharp/plugins/BotStuckDiagnostics/GazeHistory.cs" Link="GazeHistory.cs" />
+</ItemGroup></Project>

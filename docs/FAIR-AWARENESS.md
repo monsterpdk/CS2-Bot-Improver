@@ -6,6 +6,8 @@ After roughly 0.85 seconds idle, smoke assistance may plan a short move toward r
 
 Awareness waits for round freeze end before any periodic entity lookup and stops at round/map boundaries. Work budgets bound sound/visibility probes and movement planning. Controls: `bot_fair_awareness 0`, `bot_fair_awareness 1`, `bot_fair_awareness status`. Setting it to 0 disables the new assistance, not the earlier smoke fairness guard.
 
+A stationary guard facing a nearby wall for over a second may receive a short look request toward a clear direction with nearby floor support, once the previous look target has expired. Combat, hearing, controller locks, smoke and planted-bomb play take priority. `bot_guard_look status` reports the number of requests. Pass `0` or `1` to toggle this correction for the session.
+
 `bot_nades_status` prints map-local grenade counters. `selection: skipped` counts repeated scans of unsuitable records, not unique planned grenades. Reasons include remote release, excess velocity/range, wrong heading/pitch. `created` is successful creation and `detonated` counts smoke/HE/flash events; Molotov detonation is not tracked. No background diagnostic sampling/file writing is enabled. Counters reset at map start.
 
 Current maintained versions: BotAI 1.9.1-fairplay1410.1, BotAimImprover 2.1.8-fairplay1410.1, NadeSystem 1.2.3-fairplay1410.1, BotState 1.10.6-fairplay1410.1, BotStuckDiagnostics 0.1.0-fairplay1410.1 and BotVisionCompatibility 0.1.4-fairplay1410.1. Detailed diagnostics are opt-in; normal counters remain available.
