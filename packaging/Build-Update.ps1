@@ -45,7 +45,7 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
 }
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object { [PSCustomObject]@{ Path=$_.FullName.Substring($payload.Length + 1); SHA256=(Get-FileHash -LiteralPath $_.FullName).Hash } })
 [PSCustomObject]@{
-    Version='1.4.10-fairplay.4'; Prerelease=$false; ReleaseDate='2026-12-09'; ClientVersion='2000952'; PatchVersion='1.42.0.1'; Platform='Windows x64'; UpstreamBaseline='v1.4.10'; CounterStrikeSharp='1.0.381'
+    Version='1.4.10-fairplay.5'; Prerelease=$false; ReleaseDate='2026-12-10'; ClientVersion='2000952'; PatchVersion='1.42.0.1'; Platform='Windows x64'; UpstreamBaseline='v1.4.10'; CounterStrikeSharp='1.0.381'
     Plugins=@('BotAI','BotAimImprover','BotBuy','BotControllerImpl','BotHiderImpl','BotRandomizer','BotState','BotStuckDiagnostics','BotVisionCompatibility','NadeSystem','RoundDamageRecap')
     Files=$files; Dependencies=$dependencies; ParkPaths=@('addons\metamod\RayTrace.vdf','addons\BotHider\map_whitelist.json'); ApplyNativeCompatibility=$true; ApplyBotStateCompatibility=$false; MergeCoreSettings=$true; GenerateReactionProfiles=$true; MergePopulationSettings=$true
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Output 'manifest.json') -Encoding UTF8

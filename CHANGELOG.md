@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.10-fairplay.5 - 2026-12-10
+
+- Allow installation and panel updates alongside extra CounterStrikeSharp plugin directories. The installer warns about those plugins and keeps their files.
+- Reuse the gameplay binaries and CS2 compatibility checks from v1.4.10-fairplay.4.
+
 ## v1.4.10-fairplay.4 - 2026-12-09
 
 - Update the installer and five guarded modules for the audited Windows binaries in CS2 build 2000952.

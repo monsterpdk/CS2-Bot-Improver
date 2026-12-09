@@ -54,9 +54,11 @@ if ($manifest.Dependencies.Count) {
     finally { [IO.File]::WriteAllBytes($dependency, $bytes) }
     Assert (!(Test-Path -LiteralPath (Join-Path $fixture '_botimprover_backups'))) 'Dependency guard wrote a backup.'
 }
-$foreign = Join-Path $fixture 'addons\counterstrikesharp\plugins\ForeignPlugin'
+$foreign = Join-Path $fixture 'addons\counterstrikesharp\plugins\InventorySimulator'
 New-Item -ItemType Directory -Path $foreign -Force | Out-Null
-try { Expect-Rejection 'Additional plugin found' } finally { Remove-Item -LiteralPath $foreign }
+$foreignFile = Join-Path $foreign 'InventorySimulator.dll'
+[IO.File]::WriteAllText($foreignFile, 'third-party plugin fixture')
+$foreignHash = (Get-FileHash -LiteralPath $foreignFile).Hash
 if ($manifest.MergeCoreSettings) {
     $corePath = Join-Path $fixture 'addons\counterstrikesharp\configs\core.json'
     $core = Get-Content -LiteralPath $corePath -Raw | ConvertFrom-Json
@@ -88,7 +90,11 @@ function Copy-Item {
 }
 try { Expect-Rejection 'Injected copy failure' } finally { Remove-Item Function:\Copy-Item }
 Assert-Snapshot $before
-& (Join-Path $Package 'Install.ps1') -Csgo $fixture
+$installOutput = & (Join-Path $Package 'Install.ps1') -Csgo $fixture 3>&1
+$installOutput | Write-Output
+$foreignWarning = @($installOutput | Where-Object { $_ -is [System.Management.Automation.WarningRecord] -and $_.Message -like '*Additional plugin found: InventorySimulator*' })
+Assert ($foreignWarning.Count -eq 1) 'Expected exactly one warning for the additional plugin.'
+Assert ((Get-FileHash -LiteralPath $foreignFile).Hash -eq $foreignHash) 'Additional plugin was modified during install.'
 if ($manifest.GenerateReactionProfiles) {
     foreach ($level in @('Medium','High')) { Assert ((Get-FileHash -LiteralPath (Join-Path $fixture ('overrides\' + $level + '\botprofile.vpk'))).Hash -eq $settings.$level.OutputSHA256) ('Reaction profile mismatch: ' + $level) }
     Assert ((Get-FileHash -LiteralPath $activePath).Hash -eq $settings.Medium.OutputSHA256) 'Selected Medium profile not retained.'
@@ -145,5 +151,5 @@ try {
 } finally { [IO.File]::WriteAllBytes($saved, $bytes) }
 & (Join-Path $Package 'Restore.ps1') -Backup $successfulBackup.FullName
 Assert-Snapshot $before
-Write-Output 'PASS: changed-binary/dependency/extra-plugin and integrity guards, failed-copy rollback, install hashes, gameinfo, core preservation, reinstall, corrupt-backup guard and full restore.'
+Write-Output 'PASS: binary/dependency and integrity guards, third-party plugin preservation, failed-copy rollback, install hashes, gameinfo, core preservation, reinstall, corrupt-backup guard and full restore.'
 Write-Output ('Disposable fixture: ' + $fixture)

@@ -4,6 +4,8 @@ Prerequisite: **original v1.4.10 Windows, bundled CSS 381, new native/shared/imp
 
 Extract the Update ZIP outside game/csgo. Close CS2/panel, run Install.cmd and select game/csgo. Start Start-CompatiblePanel.cmd in Bot Mode. The installer verifies payload/game/dependencies/plugins, prepares only one narrow gamedata edit, generates current gameinfo mode templates and humanized profiles, preserves selected difficulty/preferences and sets fill quota 16 (8v8 including humans). Low and non-reaction profile contents remain upstream. No native DLL is transformed.
 
+The installer allows additional CounterStrikeSharp plugins in their own directories and warns that their compatibility with Fairplay has not been verified. It keeps their files and still verifies the required game binaries and Fairplay dependencies.
+
 All replacements are backed up under game/csgo/_botimprover_backups/vVERSION-TIMESTAMP. Partial failures roll back. Reinstall is supported. Detailed logs stay disabled and bounded, and existing logs are preserved. Use the Update ZIP for installation.
 
 With game/panel closed:

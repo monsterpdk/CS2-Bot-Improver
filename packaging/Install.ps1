@@ -27,7 +27,9 @@ $pluginRoot = Join-Path $Csgo 'addons\counterstrikesharp\plugins'
 if (Test-Path -LiteralPath $pluginRoot) {
     foreach ($directory in Get-ChildItem -LiteralPath $pluginRoot -Directory) {
         $relative = 'addons\counterstrikesharp\plugins\' + $directory.Name
-        if ($directory.Name -notin $manifest.Plugins -and $relative -notin $manifest.ParkPaths) { throw ('Additional plugin found: ' + $directory.Name + '. Use a clean bot-pack installation.') }
+        if ($directory.Name -notin $manifest.Plugins -and $relative -notin $manifest.ParkPaths) {
+            Write-Warning ('Additional plugin found: ' + $directory.Name + '. Its files will be kept. Compatibility with Fairplay has not been verified.')
+        }
     }
 }
 Import-Module (Join-Path $payload 'GameInfoCompatibility.psm1') -Force
