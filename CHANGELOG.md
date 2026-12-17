@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.10-fairplay.6 - 2026-12-17
+
+- Restore the five guarded Fairplay modules on Windows CS2 build 2000954.
+- Make the stationary observer's gaze samples opt-in through `bot_stuck_diagnostics gaze`. The basic observer remains available through `bot_stuck_diagnostics on`.
+
 ## v1.4.10-fairplay.5 - 2026-12-10
 
 - Allow installation and panel updates alongside extra CounterStrikeSharp plugin directories. The installer warns about those plugins and keeps their files.

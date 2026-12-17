@@ -9,11 +9,12 @@ public sealed partial class Plugin
     private const float StationarySpeed = 12;
     private static readonly TraceOptions GazeWorldTrace = new() { InteractsWith = Masks.SolidBrushOnly };
     private readonly Dictionary<int, GazeHistory> _gazeBySlot = new();
+    private bool _gazeEnabled;
     private bool _gazeTraceFailed;
 
     private void SampleStationaryGaze()
     {
-        if (!_active || !_live || _failed) return;
+        if (!_gazeEnabled || !_active || !_live || _failed) return;
 
         try
         {

@@ -12,7 +12,7 @@ namespace BotStuckDiagnostics;
 public sealed partial class Plugin:BasePlugin
 {
     public override string ModuleName=>"Bot Stuck Diagnostics";
-    public override string ModuleVersion=>"0.1.0-fairplay1410.2";
+    public override string ModuleVersion=>"0.1.0-fairplay1410.3";
     public override string ModuleAuthor=>"Fairplay maintenance";
     public override string ModuleDescription=>"Read-only, bounded cross-map stationary bot observation";
     private sealed class Entry
@@ -37,19 +37,20 @@ public sealed partial class Plugin:BasePlugin
     public override void Load(bool hotReload)
     {
         AddCommand("bot_stuck_status","Show the persistent read-only stuck observer status",(_,info)=>
-            info.ReplyToCommand($"[StuckObserver] version={ModuleVersion} active={_active} live={_live} failed={_failed} maps={_mapInstance} samples={_samples} candidates={_candidates} rows={_rows} snapshotErrors={_snapshotErrors} log={_log?.Path}"));
+            info.ReplyToCommand($"[StuckObserver] version={ModuleVersion} active={_active} gaze={_gazeEnabled} live={_live} failed={_failed} maps={_mapInstance} samples={_samples} candidates={_candidates} rows={_rows} snapshotErrors={_snapshotErrors} log={_log?.Path}"));
         if (!Common.GameBinaryCompatibility.TryValidate(ModuleDirectory, out var reason))
         {
             Logger.LogError("[Fairplay] {Module} inactive: {Reason}", ModuleName, reason);
             return;
         }
         _log=new(ModuleDirectory,"stuck");_active=_log.Enabled;
-        AddCommand("bot_stuck_diagnostics","Detailed observation: on/off (default off)",(_,info)=>
+        AddCommand("bot_stuck_diagnostics","Stationary observation: on/gaze/off (default off)",(_,info)=>
         {
             var value=info.ArgCount>1?info.GetArg(1):"";
-            if(value is not ("on" or "off")){info.ReplyToCommand("Usage: bot_stuck_diagnostics on|off");return;}
-            _entries.Clear();_gazeBySlot.Clear();_log.SetEnabled(value=="on");_active=_log.Enabled;
-            info.ReplyToCommand($"[StuckObserver] active={_active} maxBytes={2*DiagnosticLog.FileLimit}");
+            if(value is not ("on" or "gaze" or "off")){info.ReplyToCommand("Usage: bot_stuck_diagnostics on|gaze|off");return;}
+            _entries.Clear();_gazeBySlot.Clear();_log.SetEnabled(value!="off");_active=_log.Enabled;
+            _gazeEnabled=value=="gaze";
+            info.ReplyToCommand($"[StuckObserver] active={_active} gaze={_gazeEnabled} maxBytes={2*DiagnosticLog.FileLimit}");
         });
         Write("session_start",null,new {version=ModuleVersion,readOnly=true,thresholdSeconds=IdleTracker.Threshold,radius=IdleTracker.Radius,verticalRadius=IdleTracker.VerticalRadius,repeatSeconds=IdleTracker.RepeatInterval,maxLogBytes=2*DiagnosticLog.FileLimit});
         RegisterListener<Listeners.OnMapStart>(map=>
