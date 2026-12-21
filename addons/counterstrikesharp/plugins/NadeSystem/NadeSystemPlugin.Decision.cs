@@ -222,7 +222,7 @@ public partial class NadeSystemPlugin : BasePlugin
         string botTeamTag = bot.TeamNum == (int)CsTeam.CounterTerrorist ? "CT" : "T";
         if (g.TeamTag != botTeamTag) return false;
 
-        string scheduleKey = $"{Server.MapName.ToLower()}_{g.TeamTag}";
+        string scheduleKey = $"{_activeLineupMap}_{g.TeamTag}";
         if (ThrowSchedule.TryGetValue(scheduleKey, out float maxSecs))
         {
             if (_freezeEndTime <= 0f) return false;

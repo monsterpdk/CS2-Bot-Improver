@@ -25,13 +25,16 @@ namespace NadeSystem;
 public partial class NadeSystemPlugin : BasePlugin
 {
     public override string ModuleName    => "NadeSystem";
-    public override string ModuleVersion => "1.2.3-fairplay1410.1";
+    public override string ModuleVersion => "1.2.3-fairplay1410.3";
     public override string ModuleAuthor  => "ed0ard & XBribo & unicbm";
 
     // grenades folder lives inside the plugin directory
     private string DataDir => Path.Combine(ModuleDirectory, "grenades");
     // precache all the nades on this map
     private List<GrenadeData> _mapNades = new();
+    private string? _mapStartName;
+    private string? _activeGrenadeMap;
+    private string? _activeLineupMap;
     private readonly Dictionary<(string Id, string? Type), GrenadeData> _mapNadesById = new();
     // Static trigger-zone index rebuilt whenever the active map data is loaded
     private const float GrenadeZoneGridSize = 256f;

@@ -52,6 +52,7 @@ public partial class NadeSystemPlugin
         AddCommand("bot_nades_status","Show grenade creation and decision counters for the current map",(_,info)=>
         {
             info.ReplyToCommand($"[NadeSystem] version={ModuleVersion} mode={_botNadesMode}");
+            info.ReplyToCommand($"[NadeSystem] map={_activeGrenadeMap} lineupMap={_activeLineupMap} mapStart={_mapStartName} serverMap={Server.MapName} entries={_mapNades.Count} total={_db.Count}");
             foreach(var type in new[]{"smoke","he","flash","molotov","decoy"})
             {
                 var c=NadeStats(type);var entries=_mapNades.Count(n=>n.GrenadeType==type);

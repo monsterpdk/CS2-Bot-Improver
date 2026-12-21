@@ -15,6 +15,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 
 namespace NadeSystem;
 
@@ -31,6 +32,7 @@ public partial class NadeSystemPlugin : BasePlugin
     // * Loads and normalizes grenade records for the active map
     private void LoadDb()
     {
+        _db.Clear();
         int loaded = 0;
         foreach (var file in Directory.GetFiles(DataDir, "*.json"))
         {
@@ -64,12 +66,25 @@ public partial class NadeSystemPlugin : BasePlugin
                     $"[NadeSystem] Failed to load {Path.GetFileName(file)}: {ex.Message}");
             }
         }
-        // Pre-filter to current map
-        _mapNades = _db
-            .Where(g => string.Equals(g.MapName, Server.MapName, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        BuildGrenadeIndexes();
         Server.PrintToConsole($"[NadeSystem] Loaded {loaded} grenades from {DataDir}");
+    }
+
+    private void SelectGrenadeMap(bool force = false)
+    {
+        var serverMapName = Server.MapName;
+        var map = GrenadeMapName.Resolve(_mapStartName, serverMapName);
+        if (!force && map == _activeGrenadeMap) return;
+
+        _activeGrenadeMap = map;
+        _mapNades = map is null
+            ? new List<GrenadeData>()
+            : _db.Where(g => GrenadeMapName.Normalize(g.MapName) == map).ToList();
+        _activeLineupMap = GrenadeMapName.LineupMap(map, _mapNades.Count > 0);
+        if (_activeLineupMap != map)
+            _mapNades = _db.Where(g => GrenadeMapName.Normalize(g.MapName) == _activeLineupMap).ToList();
+        BuildGrenadeIndexes();
+        Logger.LogInformation("[NadeSystem] Lineups: map={Map}, lineupMap={LineupMap}, mapStart={MapStart}, serverMap={ServerMap}, entries={Entries}, total={Total}",
+            map, _activeLineupMap, _mapStartName, serverMapName, _mapNades.Count, _db.Count);
     }
 
     // * Rebuilds record lookups and ordered trigger-zone buckets for the active map

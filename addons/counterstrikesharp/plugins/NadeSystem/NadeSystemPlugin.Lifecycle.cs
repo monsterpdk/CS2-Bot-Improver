@@ -32,6 +32,7 @@ public partial class NadeSystemPlugin : BasePlugin
         InitInventory();
         Directory.CreateDirectory(DataDir);
         LoadDb();
+        SelectGrenadeMap(force: true);
 
         RegisterEventHandler<EventRoundStart>(OnRoundStart);
         RegisterEventHandler<EventRoundFreezeEnd>(OnFreezeEnd);
@@ -43,14 +44,24 @@ public partial class NadeSystemPlugin : BasePlugin
         RegisterEventHandler<EventPlayerHurt>(OnPlayerHurt);
         RegisterEventHandler<EventWeaponFire>(OnWeaponFire);
         RegisterEventHandler<EventPlayerSound>(OnPlayerSound);
-        RegisterListener<Listeners.OnMapStart>(_ =>
+        RegisterListener<Listeners.OnMapStart>(mapName =>
         {
-            _db.Clear();
+            _mapStartName = mapName;
             LoadDb();
+            SelectGrenadeMap(force: true);
             _cooldowns.Clear();
             _roundCountByTeam.Clear();
             _replayBots.Clear();
             _roundNadeMoneyPerBot.Clear();
+        });
+        RegisterListener<Listeners.OnMapEnd>(() =>
+        {
+            _mapStartName = null;
+            _activeGrenadeMap = null;
+            _activeLineupMap = null;
+            _mapNades.Clear();
+            BuildGrenadeIndexes();
+            _roundOver = true;
         });
         
         AddCommand("bot_nades", "Control bots' nade throw mode (off/less/normal/more/max)", CmdBotNades);
@@ -62,6 +73,7 @@ public partial class NadeSystemPlugin : BasePlugin
     // * Resets all per-round plugin state when a round starts
     private HookResult OnRoundStart(EventRoundStart @event, GameEventInfo info)
     {
+        SelectGrenadeMap();
         _roundOver  = false;
         ResetInventoryRound();
         _freezeEndTime = 0f;
@@ -104,6 +116,7 @@ public partial class NadeSystemPlugin : BasePlugin
     // * Records the time when the freeze period ends
     private HookResult OnFreezeEnd(EventRoundFreezeEnd @event, GameEventInfo info)
     {
+        SelectGrenadeMap();
         _freezeEndTime = Server.CurrentTime;
         foreach (var bot in Fairplay.Runtime.LivePlayers.Get()) BuyRoundInventory(bot);
         FlushInventoryLog();

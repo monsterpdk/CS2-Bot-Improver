@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.10-fairplay.7 - 2026-12-21
+
+- Restore recorded grenade throws on Ancient Night through an explicit Ancient lineup alias.
+- Resolve the active map at map start and round boundaries, preserving map-specific grenade schedules and safety checks.
+- Add the active map, selected lineup map and records count to the grenade status and map-load summary.
+- Confirm compatibility with CS2 build 2000955 using the same audited binaries as 2000954.
+
 ## v1.4.10-fairplay.6 - 2026-12-17
 
 - Restore the five guarded Fairplay modules on Windows CS2 build 2000954.

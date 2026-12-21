@@ -28,3 +28,21 @@ grenade=Nade(); grenade.ProjectilePosition.X=64;
 Check("release boundary accepted", grenade, null);
 grenade.ProjectilePosition.X=64.1f;
 Check("release boundary exceeded", grenade, "remoteRelease");
+
+void CheckMap(string name, string? eventMap, string? serverMap, string? expected)
+{
+    var actual = GrenadeMapName.Resolve(eventMap, serverMap);
+    if (actual != expected) throw new Exception($"{name}: expected {expected}, got {actual}");
+    Console.WriteLine("PASS " + name);
+}
+CheckMap("map-start event takes priority over stale server map", "de_ancient", "<empty>", "de_ancient");
+CheckMap("engine map file paths match lineup names", "maps\\DE_ANCIENT.VPK", null, "de_ancient");
+CheckMap("delayed map name is resolved at round start", "<empty>", "maps/de_ancient.vpk", "de_ancient");
+CheckMap("unsupported maps do not reuse earlier map lineups", "de_newmap", "de_ancient", "de_newmap");
+CheckMap("unknown startup map is empty", null, "<empty>", null);
+CheckMap("workshop path does not borrow official map lineups", "workshop/123/de_ancient", "de_ancient", null);
+if (GrenadeMapName.LineupMap("de_ancient_night", false) != "de_ancient" ||
+    GrenadeMapName.LineupMap("de_ancient_night", true) != "de_ancient_night" ||
+    GrenadeMapName.LineupMap("de_unknown_night", false) != "de_unknown_night")
+    throw new Exception("Invalid lineup map alias");
+Console.WriteLine("PASS official Ancient night alias prefers direct records when present");

@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../../addons/counterstrikesharp/plugins/NadeSystem/ReplaySafety.cs" Link="ReplaySafety.cs" />
     <Compile Include="../../addons/counterstrikesharp/plugins/NadeSystem/NadeSystem.Models.cs" Link="Models.cs" />
+    <Compile Include="../../addons/counterstrikesharp/plugins/NadeSystem/GrenadeMapName.cs" Link="GrenadeMapName.cs" />
   </ItemGroup>
 </Project>

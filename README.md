@@ -1,10 +1,12 @@
 # CS2 Bot Improver - Windows Fairplay Edition
 
-**v1.4.10-fairplay.6, 2026-12-17.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
+**v1.4.10-fairplay.7, 2026-12-21.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
 
 The original pack provides the panel, runtime, native modules and cosmetics. This fork adds fair smoke/flash handling, actual grenade inventory and realistic throws, approximate hearing/spacing, humanized reactions and checked stuck recovery. Upstream game-mode behavior and improvements are retained.
 
 ## Latest update
+
+The grenade module now selects map-specific lineups using the map-start event and checks the selection at round boundaries. Ancient Night can use Ancient's 505 recorded lineups when dedicated night records are unavailable. The existing inventory and throw-safety checks apply to these records. A local test on Ancient Night confirmed smoke, HE, flash and Molotov use.
 
 The installer allows additional CounterStrikeSharp plugins in their own directories while keeping their files. Compatibility warnings identify plugins outside the Fairplay package.
 
@@ -27,7 +29,7 @@ The new original mode cfgs and source-pinned catalog are included: 773 new stick
 3. Close CS2/panel, run **Install.cmd** and select **game\csgo**.
 4. Start the installed **Start-CompatiblePanel.cmd**, choose Bot Mode. Default population is 8v8 including humans.
 
-Target: **Windows x64, audited 1.42.0.2 game binaries (build 2000954), API 381** with exact dependencies. Native DLLs must match original v1.4.10; this release neither edits nor accepts the retired old adapters. A narrow gamedata text update accepts the original or exact corrected known data. Backups, settings/difficulty preservation, reinstall and restore are supported. See [installation](docs/INSTALLATION.md).
+Target: **Windows x64, audited 1.42.0.2 game binaries (builds 2000954 and 2000955), API 381** with exact dependencies. Native DLLs must match original v1.4.10; this release neither edits nor accepts the retired old adapters. A narrow gamedata text update accepts the original or exact corrected known data. Backups, settings/difficulty preservation, reinstall and restore are supported. See [installation](docs/INSTALLATION.md).
 
 ## Fairplay behavior
 
