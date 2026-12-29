@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.10-fairplay.8 - 2026-12-29
+
+- Add map-independent recovery for grounded bots that stop making progress toward an active waypoint.
+- Try successively longer backward and sideways moves, checking clearance and ground support for each leg, then return control to the game's navigation.
+- After three unsuccessful attempts, try a clear lateral move if available and ask CS2 to recalculate the route.
+- Add backoff and replanning counters to `bot_crouch_recovery`. Detailed diagnostics remain off by default.
+
 ## v1.4.10-fairplay.7 - 2026-12-21
 
 - Restore recorded grenade throws on Ancient Night through an explicit Ancient lineup alias.

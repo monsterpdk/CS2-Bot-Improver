@@ -27,46 +27,53 @@ public static void Run(){
  Check(CrouchJumpPolicy.Find(new(float.NaN,0,0),new(100,0,0),(_,_,_)=>new(1,false,0,false)) is null,"invalid geometry cannot authorize a jump");
  Check(CrouchJumpPolicy.Find(new(0,0,0),new(1,0,0),(_,_,_)=>new(0,false,1,false)) is null,"goal already reached cannot authorize a jump");
  Check(CrouchJumpPolicy.MaxAttempts==3,"per-obstacle retry budget bounded");
- var wall=new List<Box>{floor,new(20,70,0,200)};
- var detour=CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),0,(a,b,h)=>Sweep(wall,a,b,h));
- Check(CrouchJumpPolicy.FindDetour(new(0,0,0),new(23,0,40),0,(a,b,h)=>Sweep(wall,a,b,h)) is {} nearSide&&nearSide.Rise==0,"near raised goal can also select a supported walking detour");
- Check(detour is {} d&&d.Rise==0&&d.DirY==1&&d.Target.Y==48,"full-height wall permits supported walking detour without authorizing a jump");
- var other=CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),1,(a,b,h)=>Sweep(wall,a,b,h));
- Check(other is {} o&&o.DirY==-1,"repeated detour alternates preferred side");
- Check(CrouchJumpPolicy.LeaseSeconds(detour!.Value)==1.8f&&CrouchJumpPolicy.LeaseSeconds(good!.Value)==0.9f,"walking permits crouched travel time while jump lease remains short");
- int retained=CrouchJumpPolicy.PreferredSide(new(0,20,0),new(140,0,0),1,detour);
- var continued=CrouchJumpPolicy.FindDetour(new(0,20,0),new(140,0,0),retained,(a,b,h)=>Sweep(wall,a,b,h),detour);
- Check(continued is {} same&&same.DirY>0,"next attempt continues previous clear side instead of reversing on attempt parity");
- Check(CrouchJumpPolicy.PreferredSide(new(0,0,0),new(140,0,0),1,null)==1,"first attempt keeps existing side selection without history");
- Check(!CrouchJumpPolicy.IsStalled(0.6f,new(0,0,0),new(0,0,0),detour.Value),"walking has an acceleration grace period");
- Check(CrouchJumpPolicy.IsStalled(0.8f,new(0,0,0),new(0,0,0),detour.Value),"zero movement terminates an ineffective walking attempt");
- Check(!CrouchJumpPolicy.IsStalled(0.8f,new(0,0,0),new(0,16,0),detour.Value),"useful crouched movement is not mistaken for stalled input");
- Check(CrouchJumpPolicy.IsStalled(0.8f,new(0,0,0),new(16,0,0),detour.Value),"sideways displacement alone does not prove progress toward the walking target");
- var avoided=CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),0,(a,b,h)=>Sweep(wall,a,b,h),detour,new[]{detour.Value});
- Check(avoided is {} alternative&&alternative.DirY<0,"a failed previous direction is skipped in favor of another checked route");
- Check(CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),0,(a,b,h)=>Sweep(new(){floor},a,b,h)) is null,"clear forward route cannot initiate a detour");
- Check(CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),0,(a,b,h)=>Sweep(new(){floor,new(20,70,0,200,true)},a,b,h)) is null,"blocked actor or door cannot initiate detour");
- RecoveryHit Gap(RecoveryPoint a,RecoveryPoint b,float h){
-  if(b.Z<a.Z&&MathF.Abs(a.X)+MathF.Abs(a.Y)>10)return new(1,false,0,false);
-  return Sweep(wall,a,b,h);
+ var origin = new RecoveryPoint(0,0,0);
+ var goal = new RecoveryPoint(140,0,0);
+ RecoveryHit Flat(RecoveryPoint a, RecoveryPoint b, float h) => Sweep(new(){floor},a,b,h);
+ foreach (int attempt in Enumerable.Range(0,3))
+ {
+  float reach = 32 << attempt;
+  var walk = CrouchJumpPolicy.FindBackoff(origin,goal,attempt,Flat);
+  Check(walk is {} move && move.First.Target.X == -reach && move.Second is {} side &&
+   side.Target.X == -reach && MathF.Abs(side.Target.Y) == reach, $"attempt {attempt+1} backs up and sidesteps {reach} units");
  }
- Check(CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),0,Gap) is null,"unsupported side or backward route rejects walking detour");
- RecoveryHit MidGap(RecoveryPoint a,RecoveryPoint b,float h){
-  if(b.Z<a.Z&&MathF.Abs(a.X)+MathF.Abs(a.Y)>10&&MathF.Abs(a.X)+MathF.Abs(a.Y)<40)return new(1,false,0,false);
-  return Sweep(wall,a,b,h);
- }
- Check(CrouchJumpPolicy.FindDetour(new(0,0,0),new(140,0,0),0,MidGap) is null,"supported endpoints do not hide unsupported route interior");
- Check(CrouchJumpPolicy.FindDetour(new(float.NaN,0,0),new(140,0,0),0,(_,_,_)=>new(1,false,0,false)) is null,"invalid position cannot initiate detour");
- var advance=CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,0),(a,b,h)=>Sweep(new(){floor},a,b,h));
- Check(advance is {} step&&step.Target.X==48&&step.Rise==0,"stalled bot can advance along a verified clear supported route");
- Check(CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,0),(a,b,h)=>Sweep(wall,a,b,h)) is null,"forward recovery never walks through a wall");
- Check(CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,0),(_,_,_)=>new(0,true,0,false)) is null,"embedded start cannot authorize forward motion");
- Check(CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,0),(_,_,_)=>new(1,false,0,false)) is null,"clear air without supporting ground cannot authorize forward motion");
- RecoveryHit ForwardGap(RecoveryPoint a,RecoveryPoint b,float h)=>b.Z<a.Z&&a.X>10&&a.X<40?new(1,false,0,false):Sweep(new(){floor},a,b,h);
- Check(CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,0),ForwardGap) is null,"forward support checks include the route interior");
- Check(CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,40),(a,b,h)=>Sweep(new(){floor},a,b,h)) is null,"raised objective does not masquerade as flat walking recovery");
- Check(CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(140,0,0),(a,b,h)=>Sweep(new(){floor},a,b,h),new[]{advance!.Value}) is null,"previously ineffective forward direction is not forced repeatedly");
- var shortAdvance=CrouchJumpPolicy.FindClearAdvance(new(0,0,0),new(36,0,0),(a,b,h)=>Sweep(new(){floor},a,b,h));
- Check(shortAdvance is {} shortStep&&shortStep.Target.X==28,"forward recovery leaves an arrival margin instead of overshooting a nearby goal");
+ Check(CrouchJumpPolicy.FindBackoff(origin,goal,3,Flat) is null,"three backoffs are followed by alternate routing");
+ RecoveryHit LeftWall(RecoveryPoint a, RecoveryPoint b, float h) =>
+  b.Y > a.Y ? new(0.25f,false,0,false) : Flat(a,b,h);
+ var away = CrouchJumpPolicy.FindBackoff(origin,goal,0,LeftWall);
+ Check(away?.Second is {} right && right.Target.Y == -32,"sidestep heads away from the nearer wall");
+ RecoveryHit BackWall(RecoveryPoint a, RecoveryPoint b, float h) =>
+  b.X < a.X ? new(0.2f,false,0,false) : Flat(a,b,h);
+ var sideways = CrouchJumpPolicy.FindBackoff(origin,goal,0,BackWall);
+ Check(sideways is {} lateral && lateral.First.Target.X == 0 && lateral.Second is null,
+  "sideways movement can work when there is no safe room to back up");
+ var shortBack = CrouchJumpPolicy.FindBackoff(origin,goal,1,
+  (a,b,h)=>b.X<a.X-40 ? new(40/(a.X-b.X),false,0,false) : Flat(a,b,h));
+ Check(shortBack is {} shorter && shorter.First.Target.X == -36,"wall shortens a longer backoff");
+ RecoveryHit Unsupported(RecoveryPoint a,RecoveryPoint b,float h) => b.Z<a.Z && (a.X < -8 || MathF.Abs(a.Y)>8)
+  ? new(1,false,0,false) : Flat(a,b,h);
+ Check(CrouchJumpPolicy.FindBackoff(origin,goal,0,Unsupported) is null,"unsupported terrain rejects both legs");
+ RecoveryHit Gap(RecoveryPoint a,RecoveryPoint b,float h) => b.Z<a.Z && a.X < -8 && a.X > -40
+  ? new(1,false,0,false) : Flat(a,b,h);
+ Check(CrouchJumpPolicy.FindBackoff(origin,goal,1,Gap)?.First.Target.X == 0,
+  "support at the far end cannot hide a gap along the backoff");
+ Check(CrouchJumpPolicy.FindAlternate(origin,goal,LeftWall) is {} turn && turn.Target.X == 0 && turn.Target.Y == -96,
+  "after the third backoff an alternate leads away from the blocked direction");
+ Check(CrouchJumpPolicy.FindAlternate(origin,goal,Unsupported) is null,"an unsafe alternate does not move the bot");
+ Check(CrouchJumpPolicy.ShouldRecover(origin,goal,4,false,true),"active navigation can recover without a native stuck flag");
+ Check(!CrouchJumpPolicy.ShouldRecover(origin,goal,4,false,false),"stationary guarding does not trigger a move on its own");
+ Check(!CrouchJumpPolicy.ShouldRecover(origin,new(12,0,0),8,true,true),"a reached waypoint does not trigger backoff");
+ Check(!CrouchJumpPolicy.ShouldRecover(origin,goal,2,true,true),"brief stops do not trigger recovery");
+ Check(CrouchJumpPolicy.ShouldRecover(new(1915.95f,-315.31f,261.03f),new(1914.07f,-282.65f,264),4,false,true),
+  "the recorded upstairs approach qualifies without a map rule");
+ Check(!CrouchJumpPolicy.HasLeftBlockage(origin,goal,new(-128,0,0),goal),"backoff distance alone preserves retry stage");
+ Check(CrouchJumpPolicy.HasLeftBlockage(origin,goal,new(60,0,0),goal),"progress beyond the blockage resets retry stage");
+ var sideStep = away!.Value.Second!.Value;
+ Check(CrouchJumpPolicy.LeaseSeconds(sideStep)==1.8f&&CrouchJumpPolicy.LeaseSeconds(good!.Value)==0.9f,
+  "walking and jumping remain bounded");
+ Check(!CrouchJumpPolicy.IsStalled(0.6f,origin,origin,sideStep),"walking has an acceleration grace period");
+ Check(CrouchJumpPolicy.IsStalled(0.8f,origin,origin,sideStep),"zero movement ends an ineffective walk");
+ Check(!CrouchJumpPolicy.IsStalled(0.8f,origin,new(0,-16,0),sideStep),"movement toward the target retains the lease");
+ Check(CrouchJumpPolicy.IsStalled(0.8f,origin,new(16,0,0),sideStep),"sideways displacement alone does not count as progress");
 }
 }

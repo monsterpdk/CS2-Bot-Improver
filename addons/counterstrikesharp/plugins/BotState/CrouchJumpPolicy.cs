@@ -10,11 +10,34 @@ internal readonly record struct RecoveryHit(float Fraction,bool StartSolid,float
     public bool Clear=>float.IsFinite(Fraction)&&!StartSolid&&Fraction>=0.99f&&Fraction<=1;
 }
 internal readonly record struct CrouchJumpPlan(RecoveryPoint Target,float DirX,float DirY,float Rise);
+internal readonly record struct RecoveryWalk(CrouchJumpPlan First, CrouchJumpPlan? Second);
 
 internal static class CrouchJumpPolicy
 {
     internal const float StandingHeight=72,CrouchingHeight=54,MaxRise=54;
     internal const int MaxAttempts=3;
+
+    internal static bool ShouldRecover(RecoveryPoint position, RecoveryPoint goal, float stationaryFor,
+        bool stuck, bool followingPath)
+    {
+        if (!position.Finite || !goal.Finite) return false;
+        float distance = position.HorizontalDistance(goal);
+        return distance <= 2048 && (stuck
+            ? stationaryFor >= 3 && distance >= MinimumGoalDistance(position, goal)
+            : followingPath && stationaryFor >= 4 && distance >= 32);
+    }
+
+    internal static bool HasLeftBlockage(RecoveryPoint anchor, RecoveryPoint goal, RecoveryPoint position,
+        RecoveryPoint currentGoal)
+    {
+        float distance = anchor.HorizontalDistance(goal);
+        float progress = distance > 0
+            ? ((position.X - anchor.X) * (goal.X - anchor.X) + (position.Y - anchor.Y) * (goal.Y - anchor.Y)) / distance
+            : 0;
+        return progress >= 48 || MathF.Abs(position.Z - anchor.Z) > 32 ||
+            (anchor.HorizontalDistance(position) > 160 && goal.HorizontalDistance(currentGoal) > 96);
+    }
+
     // Raised close goals can be the top of the obstacle blocking the bot.
     internal static float MinimumGoalDistance(RecoveryPoint origin,RecoveryPoint goal)
         =>goal.Z-origin.Z>8?8:32;
@@ -23,15 +46,53 @@ internal static class CrouchJumpPolicy
         =>(position.X-start.X)*plan.DirX+(position.Y-start.Y)*plan.DirY;
     internal static bool IsStalled(float elapsed,RecoveryPoint start,RecoveryPoint position,CrouchJumpPlan plan)
         =>plan.Rise==0&&elapsed>=0.7f&&ForwardProgress(start,position,plan)<2;
-    internal static CrouchJumpPlan? FindClearAdvance(RecoveryPoint origin,RecoveryPoint goal,
-        Func<RecoveryPoint,RecoveryPoint,float,RecoveryHit> sweep,IReadOnlyList<CrouchJumpPlan>? failed=null)
+    internal static RecoveryWalk? FindBackoff(RecoveryPoint origin, RecoveryPoint goal, int attempt,
+        Func<RecoveryPoint, RecoveryPoint, float, RecoveryHit> sweep)
     {
-        if(!origin.Finite||!goal.Finite)return null;
-        float distance=origin.HorizontalDistance(goal);
-        if(distance<32||distance>2048||MathF.Abs(goal.Z-origin.Z)>16)return null;
-        float dx=(goal.X-origin.X)/distance,dy=(goal.Y-origin.Y)/distance;
-        if(failed is not null&&failed.Any(p=>p.DirX*dx+p.DirY*dy>=0.85f))return null;
-        float reach=MathF.Min(48,distance-8);
+        if (!origin.Finite || !goal.Finite || attempt is < 0 or >= MaxAttempts) return null;
+        float distance = origin.HorizontalDistance(goal);
+        if (distance < 8) return null;
+        float dx = (goal.X - origin.X) / distance, dy = (goal.Y - origin.Y) / distance;
+        // A step here is 16 game units. Geometry may shorten or remove either leg.
+        float reach = 32 << attempt;
+        var back = FindAvailableLeg(origin, -dx, -dy, reach, sweep);
+        var sideOrigin = back?.Target ?? origin;
+        var side = FindAwayFromWall(sideOrigin, dx, dy, reach, sweep);
+        return back is { } first ? new(first, side) : side is { } only ? new(only, null) : null;
+    }
+
+    internal static CrouchJumpPlan? FindAlternate(RecoveryPoint origin, RecoveryPoint goal,
+        Func<RecoveryPoint, RecoveryPoint, float, RecoveryHit> sweep)
+    {
+        float distance = origin.HorizontalDistance(goal);
+        if (!origin.Finite || !goal.Finite || distance < 8) return null;
+        return FindAwayFromWall(origin, (goal.X - origin.X) / distance, (goal.Y - origin.Y) / distance, 96, sweep);
+    }
+
+    private static CrouchJumpPlan? FindAwayFromWall(RecoveryPoint origin, float dx, float dy, float reach,
+        Func<RecoveryPoint, RecoveryPoint, float, RecoveryHit> sweep)
+    {
+        var start = new RecoveryPoint(origin.X, origin.Y, origin.Z + 2);
+        var left = sweep(start, new(start.X - dy * 48, start.Y + dx * 48, start.Z), StandingHeight);
+        var right = sweep(start, new(start.X + dy * 48, start.Y - dx * 48, start.Z), StandingHeight);
+        float sign = left.Fraction >= right.Fraction ? 1 : -1;
+        return FindAvailableLeg(origin, -dy * sign, dx * sign, reach, sweep)
+            ?? FindAvailableLeg(origin, dy * sign, -dx * sign, reach, sweep);
+    }
+
+    private static CrouchJumpPlan? FindAvailableLeg(RecoveryPoint origin, float dx, float dy, float reach,
+        Func<RecoveryPoint, RecoveryPoint, float, RecoveryHit> sweep)
+    {
+        var start = new RecoveryPoint(origin.X, origin.Y, origin.Z + 2);
+        var hit = sweep(start, new(start.X + dx * reach, start.Y + dy * reach, start.Z), StandingHeight);
+        if (hit.StartSolid || !float.IsFinite(hit.Fraction)) return null;
+        float clearDistance = hit.Clear ? reach : reach * hit.Fraction - 4;
+        return clearDistance >= 16 ? FindSupportedAdvance(origin, dx, dy, clearDistance, sweep) : null;
+    }
+
+    private static CrouchJumpPlan? FindSupportedAdvance(RecoveryPoint origin, float dx, float dy, float reach,
+        Func<RecoveryPoint, RecoveryPoint, float, RecoveryHit> sweep)
+    {
         var start=new RecoveryPoint(origin.X,origin.Y,origin.Z+2);
         var end=new RecoveryPoint(start.X+dx*reach,start.Y+dy*reach,start.Z);
         if(!sweep(start,end,StandingHeight).Clear)return null;
@@ -44,47 +105,6 @@ internal static class CrouchJumpPolicy
             landing=top.Z-10*floor.Fraction;
         }
         return new(new(end.X,end.Y,landing),dx,dy,0);
-    }
-    internal static int PreferredSide(RecoveryPoint origin,RecoveryPoint goal,int attempt,CrouchJumpPlan? previous)
-    {
-        if(previous is not {} last||last.Rise!=0||!origin.Finite||!goal.Finite||origin.HorizontalDistance(last.Target)>96)return attempt;
-        float distance=origin.HorizontalDistance(goal);
-        if(distance<MinimumGoalDistance(origin,goal)||!float.IsFinite(distance))return attempt;
-        float leftDot=(-(goal.Y-origin.Y)*last.DirX+(goal.X-origin.X)*last.DirY)/distance;
-        return MathF.Abs(leftDot)>=0.5f?(leftDot>0?0:1):attempt;
-    }
-    // A zero-rise plan is a short walking detour, never an authorized jump.
-    internal static CrouchJumpPlan? FindDetour(RecoveryPoint origin,RecoveryPoint goal,int attempt,
-        Func<RecoveryPoint,RecoveryPoint,float,RecoveryHit> sweep,CrouchJumpPlan? previous=null,IReadOnlyList<CrouchJumpPlan>? failed=null)
-    {
-        if(!origin.Finite||!goal.Finite)return null;
-        float distance=origin.HorizontalDistance(goal);
-        if(distance<MinimumGoalDistance(origin,goal)||distance>2048||MathF.Abs(goal.Z-origin.Z)>256)return null;
-        float dx=(goal.X-origin.X)/distance,dy=(goal.Y-origin.Y)/distance;
-        var start=new RecoveryPoint(origin.X,origin.Y,origin.Z+2);
-        var obstruction=sweep(start,new(start.X+dx*48,start.Y+dy*48,start.Z),StandingHeight);
-        if(obstruction.Clear||obstruction.StartSolid||obstruction.ActorOrDoor||!float.IsFinite(obstruction.Fraction))return null;
-        float sign=attempt%2==0?1:-1;
-        var directions=new List<(float,float)>{(-dy*sign,dx*sign),(dy*sign,-dx*sign),(-dx,-dy)};
-        if(previous is {} last&&last.Rise==0&&origin.HorizontalDistance(last.Target)<=96
-            &&float.IsFinite(last.DirX)&&float.IsFinite(last.DirY)&&MathF.Abs(last.DirX*last.DirX+last.DirY*last.DirY-1)<0.01f)
-            directions.Insert(0,(last.DirX,last.DirY));
-        foreach(var direction in directions)
-        {
-            if(failed is not null&&failed.Any(p=>p.DirX*direction.Item1+p.DirY*direction.Item2>=0.85f))continue;
-            var end=new RecoveryPoint(start.X+direction.Item1*48,start.Y+direction.Item2*48,start.Z);
-            if(!sweep(start,end,StandingHeight).Clear)continue;
-            bool supported=true;
-            // Check support across the route, not only at its endpoint.
-            for(int sample=0;sample<=4;sample++)
-            {
-                var top=new RecoveryPoint(start.X+(end.X-start.X)*sample/4,start.Y+(end.Y-start.Y)*sample/4,start.Z);
-                var floor=sweep(top,new(top.X,top.Y,origin.Z-4),StandingHeight);
-                if(floor.StartSolid||floor.ActorOrDoor||!float.IsFinite(floor.Fraction)||floor.Fraction<0||floor.Fraction>=1||!float.IsFinite(floor.NormalZ)||floor.NormalZ<0.7f){supported=false;break;}
-            }
-            if(supported)return new(new(end.X,end.Y,origin.Z),direction.Item1,direction.Item2,0);
-        }
-        return null;
     }
     // The trace delegate uses a full player-width hull and ignores only the owning pawn.
     internal static CrouchJumpPlan? Find(RecoveryPoint origin,RecoveryPoint goal,

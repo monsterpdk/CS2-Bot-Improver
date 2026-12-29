@@ -15,17 +15,18 @@ public partial class BotState
     private int _recoveryTraceFrame=-1,_recoveryTraceRemaining;
     private DiagnosticLog? _crouchLog;
     private long _crouchChecks,_crouchPlans,_crouchJumps,_crouchFinished,_crouchAborted;
+    private long _backoffPlans,_alternateRoutes;
     private readonly Dictionary<int,RecoveryEntry> _crouchEntries=new();
     private sealed class RecoveryEntry
     {
         public nint Pawn;
-        public RecoveryPoint Anchor,BudgetAnchor,StartPosition;
-        public readonly List<CrouchJumpPlan> FailedDetours=new();
+        public RecoveryPoint Anchor,BudgetAnchor,BlockedGoal,StartPosition;
         public float Since,NextTry;
         public int Attempts;
-        public CrouchJumpPlan? Plan,PreviousDetour;
+        public CrouchJumpPlan? Plan,SideStep;
         public float Started,NextSample;
         public bool Jumped;
+        public bool RepathOnRelease, AlternateTried;
         public long DuckToken,JumpToken,MovementToken;
         public IBotControllerApi? Owner;
     }
@@ -45,7 +46,7 @@ public partial class BotState
             _crouchLog.SetEnabled(value=="on");info.ReplyToCommand($"[CrouchRecovery] diagnostics={_crouchLog.Enabled}");
         });
         AddCommand("bot_crouch_recovery","Show bounded crouch-jump recovery counters",(_,info)=>
-            info.ReplyToCommand($"[CrouchRecovery] version={ModuleVersion} enabled={!_crouchFailed} apiReady={_botController is IBotControllerApi} live={_fairRoundLive} checks={_crouchChecks} plans={_crouchPlans} jumps={_crouchJumps} finished={_crouchFinished} aborted={_crouchAborted} log={_crouchLog.Path}"));
+            info.ReplyToCommand($"[CrouchRecovery] version={ModuleVersion} enabled={!_crouchFailed} apiReady={_botController is IBotControllerApi} live={_fairRoundLive} checks={_crouchChecks} plans={_crouchPlans} jumps={_crouchJumps} finished={_crouchFinished} aborted={_crouchAborted} backoffs={_backoffPlans} replans={_alternateRoutes} log={_crouchLog.Path}"));
     }
     private void ResetFairCrouchRecovery()
     {
@@ -53,6 +54,7 @@ public partial class BotState
         foreach(var pair in _crouchEntries)CancelRecovery(pair.Key,pair.Value);
         _crouchEntries.Clear();
     }
+
     private void MaintainRecoveryLeases(float now)
     {
         foreach(var pair in _crouchEntries)
@@ -62,7 +64,7 @@ public partial class BotState
             {
                 var p=Utilities.GetPlayerFromSlot(pair.Key);
                 bool invalid=p is null||!p.IsValid||!p.IsBot||!p.PawnIsAlive||p.HasBeenControlledByPlayerThisRound||p.PlayerPawn.Value?.Handle!=entry.Pawn;
-                if(invalid||now<entry.Started||now-entry.Started>CrouchJumpPolicy.LeaseSeconds(entry.Plan.Value))
+                if(invalid||now<entry.Started||now-entry.Started>2)
                 {
                     RecoveryLog(invalid?"abort_owner":"lease_end",pair.Key,entry);
                     CancelRecovery(pair.Key,entry);
@@ -84,7 +86,7 @@ public partial class BotState
                 try { if(entry.MovementToken>0)api.CancelUsercmdMovement(slot,entry.MovementToken); } catch { }
             }
         }
-        finally {entry.Plan=null;entry.Owner=null;entry.DuckToken=entry.JumpToken=entry.MovementToken=0;}
+        finally {entry.Plan=null;entry.SideStep=null;entry.RepathOnRelease=false;entry.Owner=null;entry.DuckToken=entry.JumpToken=entry.MovementToken=0;}
     }
     private bool FairMovementBusy(CCSPlayerController player,CCSPlayerPawn pawn)
     {
@@ -117,6 +119,62 @@ public partial class BotState
         float speed=plan.Rise==0?0.55f:0.8f;
         return (speed*(plan.DirX*MathF.Cos(yaw)+plan.DirY*MathF.Sin(yaw)),
                 speed*(-plan.DirX*MathF.Sin(yaw)+plan.DirY*MathF.Cos(yaw)));
+    }
+
+    private bool StartRecoveryWalk(int slot, CCSPlayerPawn pawn, RecoveryEntry entry, RecoveryPoint position,
+        CrouchJumpPlan plan, float now)
+    {
+        float distance = position.HorizontalDistance(plan.Target);
+        if (distance < 10) return false;
+        plan = plan with { DirX = (plan.Target.X - position.X) / distance, DirY = (plan.Target.Y - position.Y) / distance };
+        if (!CanContinueRecoveryWalk(pawn, position, plan)) return false;
+        var move = RecoveryMovement(pawn, plan);
+        entry.Owner = (IBotControllerApi)_botController!;
+        entry.MovementToken = entry.Owner.StartUsercmdMovement(slot, move.Forward, move.Left);
+        if (entry.MovementToken <= 0) return false;
+        entry.Plan = plan;
+        entry.StartPosition = position;
+        entry.Started = now;
+        entry.NextSample = now + 0.2f;
+        entry.Jumped = true;
+        return true;
+    }
+
+    private bool CanContinueRecoveryWalk(CCSPlayerPawn pawn, RecoveryPoint position, CrouchJumpPlan plan)
+    {
+        if (!pawn.GroundEntity.IsValid) return false;
+        var ahead = new RecoveryPoint(position.X + plan.DirX * 12, position.Y + plan.DirY * 12, position.Z + 2);
+        var floor = RecoverySweep(pawn,ahead,new(ahead.X,ahead.Y,position.Z-8),CrouchJumpPolicy.StandingHeight);
+        return !floor.StartSolid && !floor.ActorOrDoor && floor.Fraction is >= 0 and < 1 && floor.NormalZ >= 0.7f &&
+            RecoverySweep(pawn,new(position.X,position.Y,position.Z+2),ahead,CrouchJumpPolicy.StandingHeight).Clear;
+    }
+
+    private bool FinishRecoveryWalk(int slot, CCSPlayerPawn pawn, CCSBot bot, RecoveryEntry entry,
+        RecoveryPoint position, float now, bool reached)
+    {
+        var side = entry.SideStep;
+        bool repath = entry.RepathOnRelease;
+        CancelRecovery(slot, entry);
+        if (reached && side is { } next && StartRecoveryWalk(slot, pawn, entry, position, next, now))
+        {
+            RecoveryLog("sidestep", slot, entry);
+            return true;
+        }
+
+        entry.Anchor = position;
+        entry.Since = now;
+        if (repath) RequestRecoveryRepath(bot, entry, now);
+        return false;
+    }
+
+    private void RequestRecoveryRepath(CCSBot bot, RecoveryEntry entry, float now)
+    {
+        var timer = bot.RepathTimer;
+        timer.Duration = 0;
+        timer.Timestamp = now;
+        timer.Timescale = 1;
+        entry.NextTry = now + 12;
+        _alternateRoutes++;
     }
     private void RecoveryLog(string action,int slot,RecoveryEntry entry)
     {
@@ -170,22 +228,24 @@ public partial class BotState
                 if(now>=entry.NextSample){entry.NextSample=now+0.2f;RecoveryLog("progress",slot,entry);}
                 if(active.Rise==0)
                 {
-                    float progress=CrouchJumpPolicy.ForwardProgress(entry.StartPosition,pos,active);
-                    if(progress>=8)entry.PreviousDetour=active;
                     if(CrouchJumpPolicy.IsStalled(now-entry.Started,entry.StartPosition,pos,active))
                     {
-                        entry.FailedDetours.Add(active);entry.PreviousDetour=null;
-                        RecoveryLog("detour_no_progress",slot,entry);CancelRecovery(slot,entry);_crouchAborted++;return false;
+                        RecoveryLog("detour_no_progress",slot,entry);_crouchAborted++;
+                        return FinishRecoveryWalk(slot,pawn,bot,entry,pos,now,false);
                     }
                     float remaining=(active.Target.X-pos.X)*active.DirX+(active.Target.Y-pos.Y)*active.DirY;
-                    var ahead=new RecoveryPoint(pos.X+active.DirX*12,pos.Y+active.DirY*12,pos.Z+2);
-                    var floor=RecoverySweep(pawn,ahead,new(ahead.X,ahead.Y,pos.Z-4),CrouchJumpPolicy.StandingHeight);
-                    bool safe=pawn.GroundEntity.IsValid&&RecoverySweep(pawn,new(pos.X,pos.Y,pos.Z+2),ahead,CrouchJumpPolicy.StandingHeight).Clear
-                        &&!floor.StartSolid&&!floor.ActorOrDoor&&float.IsFinite(floor.Fraction)&&floor.Fraction>=0&&floor.Fraction<1&&float.IsFinite(floor.NormalZ)&&floor.NormalZ>=0.7f;
-                    if(remaining<=10||!safe){RecoveryLog(remaining<=10?"detour_end":"detour_blocked",slot,entry);CancelRecovery(slot,entry);return false;}
+                    if(remaining<=10||!CanContinueRecoveryWalk(pawn,pos,active))
+                    {
+                        RecoveryLog(remaining<=10?"detour_end":"detour_blocked",slot,entry);
+                        return FinishRecoveryWalk(slot,pawn,bot,entry,pos,now,remaining<=10);
+                    }
                 }
                 if(now<entry.Started||now-entry.Started>CrouchJumpPolicy.LeaseSeconds(active))
-                {RecoveryLog("lease_end",slot,entry);CancelRecovery(slot,entry);_crouchFinished++;return false;}
+                {
+                    RecoveryLog("lease_end",slot,entry);_crouchFinished++;
+                    if(active.Rise==0)return FinishRecoveryWalk(slot,pawn,bot,entry,pos,now,false);
+                    CancelRecovery(slot,entry);entry.Anchor=pos;entry.Since=now;return false;
+                }
                 if(!entry.Jumped&&now-entry.Started>=0.18f)
                 {
                     // MovementServices is a base schema wrapper, even for a CS pawn.
@@ -206,29 +266,58 @@ public partial class BotState
                     entry.Jumped=true;_crouchJumps++;RecoveryLog("jump",slot,entry);
                 }
                 if(entry.MovementToken>0)
-                {var move=RecoveryMovement(pawn,active);if(!entry.Owner!.UpdateUsercmdMovement(slot,entry.MovementToken,move.Forward,move.Left)){CancelRecovery(slot,entry);return false;}}
+                {
+                    var move=RecoveryMovement(pawn,active);
+                    if(!entry.Owner!.UpdateUsercmdMovement(slot,entry.MovementToken,move.Forward,move.Left))
+                    {
+                        if(active.Rise==0)return FinishRecoveryWalk(slot,pawn,bot,entry,pos,now,false);
+                        CancelRecovery(slot,entry);return false;
+                    }
+                }
                 return true;
             }
-            if(pos.HorizontalDistance(entry.BudgetAnchor)>64){entry.BudgetAnchor=pos;entry.Attempts=0;entry.FailedDetours.Clear();entry.PreviousDetour=null;}
             if(pos.HorizontalDistance(entry.Anchor)>24){entry.Anchor=pos;entry.Since=now;}
-            if(!bot.IsStuck||!pawn.GroundEntity.IsValid||now<entry.NextTry||now-entry.Since<3||entry.Attempts>=CrouchJumpPolicy.MaxAttempts)return false;
-            entry.NextTry=now+5;_crouchChecks++;
+            if(!pawn.GroundEntity.IsValid||now<entry.NextTry||now-entry.Since<3)return false;
             var goal=bot.GoalPosition;
             var destination=new RecoveryPoint(goal.X,goal.Y,goal.Z);
-            int side=CrouchJumpPolicy.PreferredSide(pos,destination,entry.Attempts,entry.PreviousDetour);
-            var plan=now-entry.Since>=8?CrouchJumpPolicy.FindClearAdvance(pos,destination,(a,b,height)=>RecoverySweep(pawn,a,b,height),entry.FailedDetours):null;
-            bool clearAdvance=plan is not null;
-            if(plan is null&&now-entry.Since>=8)plan=CrouchJumpPolicy.FindDetour(pos,destination,side,(a,b,height)=>RecoverySweep(pawn,a,b,height),entry.PreviousDetour,entry.FailedDetours);
-            plan??=CrouchJumpPolicy.Find(pos,destination,(a,b,height)=>RecoverySweep(pawn,a,b,height));
-            if(plan is null){if(_recoveryTraceRemaining<=0)entry.NextTry=now+0.2f;else RecoveryLog("no_safe_route",slot,entry);return false;}
-            entry.Attempts++;entry.Plan=plan;entry.StartPosition=pos;entry.Started=now;entry.NextSample=now+0.2f;entry.Jumped=false;entry.Owner=(IBotControllerApi)_botController!;
-            if(plan.Value.Rise==0)
+            if(!CrouchJumpPolicy.ShouldRecover(pos,destination,now-entry.Since,bot.IsStuck,bot.PathIndex>0&&!bot.IsStopping))return false;
+            if(entry.Attempts>0 && CrouchJumpPolicy.HasLeftBlockage(entry.BudgetAnchor,entry.BlockedGoal,pos,destination))
+                entry.Attempts=0;
+            if(entry.Attempts==0){entry.BudgetAnchor=pos;entry.BlockedGoal=destination;entry.AlternateTried=false;}
+
+            if(_crouchEntries.Values.Count(other=>other.Plan is not null)>=2 ||
+                (_recoveryTraceFrame==Server.TickCount&&_recoveryTraceRemaining<24))return false;
+            entry.NextTry=now+1;_crouchChecks++;
+            RecoveryHit Sweep(RecoveryPoint from, RecoveryPoint to, float height) => RecoverySweep(pawn,from,to,height);
+
+            if(entry.Attempts>=CrouchJumpPolicy.MaxAttempts)
             {
-                var move=RecoveryMovement(pawn,plan.Value);
-                entry.MovementToken=entry.Owner.StartUsercmdMovement(slot,move.Forward,move.Left);
-                if(entry.MovementToken<=0){CancelRecovery(slot,entry);_crouchAborted++;return false;}
-                entry.Jumped=true;_crouchPlans++;RecoveryLog(clearAdvance?"advance":"detour",slot,entry);return true;
+                var alternate=entry.AlternateTried?null:CrouchJumpPolicy.FindAlternate(pos,destination,Sweep);
+                entry.AlternateTried=true;
+                if(alternate is {} exit && StartRecoveryWalk(slot,pawn,entry,pos,exit,now))
+                {
+                    entry.RepathOnRelease=true;RecoveryLog("alternate",slot,entry);return true;
+                }
+                RequestRecoveryRepath(bot,entry,now);RecoveryLog("repath",slot,entry);
+                return false;
             }
+
+            // Keep the existing checked crouch jump for a raised waypoint or a blocked flat route.
+            CrouchJumpPlan? jump = bot.IsStuck && destination.Z-pos.Z>8 ? CrouchJumpPolicy.Find(pos,destination,Sweep) : null;
+            var walk = jump is null ? CrouchJumpPolicy.FindBackoff(pos,destination,entry.Attempts,Sweep) : null;
+            if(walk is {} backoff && StartRecoveryWalk(slot,pawn,entry,pos,backoff.First,now))
+            {
+                entry.Attempts++;entry.SideStep=backoff.Second;_backoffPlans++;_crouchPlans++;
+                RecoveryLog("backoff",slot,entry);return true;
+            }
+            if(jump is null&&walk is null&&bot.IsStuck&&destination.Z-pos.Z<=8)
+                jump=CrouchJumpPolicy.Find(pos,destination,Sweep);
+            if(jump is null)
+            {
+                entry.Attempts++;entry.Since=now;RecoveryLog("no_safe_route",slot,entry);return false;
+            }
+            entry.Attempts++;entry.Plan=jump;entry.StartPosition=pos;entry.Started=now;entry.NextSample=now+0.2f;
+            entry.Jumped=false;entry.Owner=(IBotControllerApi)_botController!;
             entry.DuckToken=entry.Owner.InjectUsercmd(slot,(ulong)PlayerButtons.Duck,950);
             if(entry.DuckToken<=0){CancelRecovery(slot,entry);_crouchAborted++;return false;}
             _crouchPlans++;RecoveryLog("prepare",slot,entry);return true;

@@ -10,4 +10,4 @@ A stationary guard facing a nearby wall for over a second may receive a short lo
 
 `bot_nades_status` prints map-local grenade counters. `selection: skipped` counts repeated scans of unsuitable records, not unique planned grenades. Reasons include remote release, excess velocity/range, wrong heading/pitch. `created` is successful creation and `detonated` counts smoke/HE/flash events; Molotov detonation is not tracked. No background diagnostic sampling/file writing is enabled. Counters reset at map start.
 
-Current maintained versions: BotAI 1.9.1-fairplay1410.1, BotAimImprover 2.1.8-fairplay1410.1, NadeSystem 1.2.3-fairplay1410.1, BotState 1.10.6-fairplay1410.1, BotStuckDiagnostics 0.1.0-fairplay1410.1 and BotVisionCompatibility 0.1.4-fairplay1410.1. Detailed diagnostics are opt-in; normal counters remain available.
+Current maintained versions include BotAI 1.9.1-fairplay1410.1, BotAimImprover 2.1.8-fairplay1410.1, NadeSystem 1.2.3-fairplay1410.1, BotState 1.10.6-fairplay1410.5, BotStuckDiagnostics 0.1.0-fairplay1410.1 and BotVisionCompatibility 0.1.4-fairplay1410.1. Detailed diagnostics are opt-in. The normal counters remain available.

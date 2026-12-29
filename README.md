@@ -1,10 +1,12 @@
 # CS2 Bot Improver - Windows Fairplay Edition
 
-**v1.4.10-fairplay.7, 2026-12-21.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
+**v1.4.10-fairplay.8, 2026-12-29.** Independent maintenance of [ed0ard/CS2-Bot-Improver v1.4.10](https://github.com/ed0ard/CS2-Bot-Improver/releases/tag/v1.4.10), for local Windows bot matches.
 
 The original pack provides the panel, runtime, native modules and cosmetics. This fork adds fair smoke/flash handling, actual grenade inventory and realistic throws, approximate hearing/spacing, humanized reactions and checked stuck recovery. Upstream game-mode behavior and improvements are retained.
 
 ## Latest update
+
+Bots stalled on an active route can try two, four, then eight steps back and to the side, where clearance and ground support permit. After three unsuccessful attempts, they can move away from the obstruction and ask CS2 for a new route. This recovery applies across maps. `bot_crouch_recovery` reports the number of backoffs started and route recalculations requested.
 
 The grenade module now selects map-specific lineups using the map-start event and checks the selection at round boundaries. Ancient Night can use Ancient's 505 recorded lineups when dedicated night records are unavailable. The existing inventory and throw-safety checks apply to these records. A local test on Ancient Night confirmed smoke, HE, flash and Molotov use.
 
@@ -36,7 +38,7 @@ Target: **Windows x64, audited 1.42.0.2 game binaries (builds 2000954 and 200095
 - Medium/High reaction profiles are humanized; our behavior no longer erases native perception/fire/surprise timers. Profile reaction values are not a guaranteed minimum notice-to-shot interval.
 - Scripted grenades consume actually owned purchased/picked-up inventory, with release geometry/range/speed/heading/pitch/obstruction checks.
 - Native flash blindness remains active; blind aim does not track live targets. Smoke concealment permits blind fire toward limited remembered/approximate information.
-- Sound/movement/spacing assistance is bounded. Recovery checks clearance/ground, measures progress, avoids repeated failed directions, yields to native ladders and cancels only its own bounded input leases.
+- Sound, movement and spacing assistance is bounded. Stuck recovery checks clearance and ground support, measures progress and gives native ladder movement priority.
 - Official corrected T bomb-site getter is restored. Five CT/global knowledge shortcuts remain excluded; this is not a complete human bomb-search model.
 
 ## Diagnostics and validation
